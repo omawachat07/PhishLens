@@ -1,0 +1,17 @@
+Authentication-Results: mx.internal.example.com;
+ spf=pass (mx.internal.example.com: domain of sender@example.com designates 198.51.100.1 as permitted sender) smtp.mailfrom=sender@example.com;
+ dkim=pass (signature was verified) header.d=example.com header.s=s2026;
+ dmarc=pass (p=REJECT sp=REJECT) header.from=example.com
+Authentication-Results: untrusted-relay.attacker.example.org;
+ spf=fail smtp.mailfrom=sender@example.com;
+ dkim=fail (body hash did not verify)
+Authentication-Results: MalformedAuthenticationResultsHeaderLineWithoutSemicolonOrTokens
+From: sender@example.com
+To: recipient@example.com
+Subject: Authentication Results Gateway Trust Scenarios
+Date: Sun, 22 Nov 2026 14:00:00 +0000
+Message-ID: <auth-results-015@example.com>
+Content-Type: text/plain; charset="utf-8"
+
+This email contains trusted, untrusted, and malformed Authentication-Results headers
+to verify gateway trust evaluation.

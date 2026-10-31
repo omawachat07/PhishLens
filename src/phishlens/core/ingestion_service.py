@@ -45,6 +45,8 @@ class IngestionService:
                 with open(config_path, "r", encoding="utf-8") as f:
                     cfg = yaml.safe_load(f) or {}
                 limits_cfg = cfg.get("safety_limits", {})
+                auth_cfg = cfg.get("authentication", {})
+                trusted_gw = tuple(auth_cfg.get("trusted_gateways", []))
                 return SafetyLimits(
                     max_email_size_bytes=limits_cfg.get("max_email_size_bytes", 26_214_400),
                     max_header_lines=limits_cfg.get("max_header_lines", 500),
@@ -56,6 +58,7 @@ class IngestionService:
                         "max_total_attachment_bytes", 52_428_800
                     ),
                     processing_timeout_seconds=limits_cfg.get("processing_timeout_seconds", 30),
+                    trusted_gateways=trusted_gw,
                 )
             except Exception as exc:
                 logger.warning(

@@ -1,0 +1,15 @@
+Received: from border.example.com (border.example.com [198.51.100.1])
+ by mail.example.com (Postfix) with ESMTPS id AAA111;
+ Fri, 20 Nov 2026 12:00:00 +0000
+Received: from suspicious-relay.example.net (suspicious-relay.example.net [203.0.113.50])
+ by border.example.com (Postfix) with ESMTP id BBB222;
+ Fri, 20 Nov 2026 12:05:00 +0000
+From: test@example.net
+To: user@example.com
+Subject: Negative Transit Delay Sample
+Date: Fri, 20 Nov 2026 12:04:55 +0000
+Message-ID: <time-anomaly-011@example.net>
+Content-Type: text/plain; charset="utf-8"
+
+This email exhibits a clock anomaly where the receiving gateway records a timestamp
+earlier than the claimed upstream sending relay.

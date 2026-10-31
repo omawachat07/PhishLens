@@ -5,9 +5,10 @@ All models adhere to forensic immutability, preserving raw bytes, duplicate head
 and separate display values.
 """
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from typing import Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class SafetyLimits:
     max_attachment_size_bytes: int = 20_971_520 # 20 MB per attachment
     max_total_attachment_bytes: int = 52_428_800# 50 MB total attachments
     processing_timeout_seconds: int = 30
+    trusted_gateways: Tuple[str, ...] = ()      # Configured trusted authserv-ids for Auth-Results
 
 
 @dataclass
@@ -167,3 +169,180 @@ class ParsedEmail:
     is_multipart: bool
     warnings: List[ParsingIssue] = field(default_factory=list)
     errors: List[ParsingIssue] = field(default_factory=list)
+
+
+# =============================================================================
+# Milestone M2: Routing Hops, Host/IP, Identity, and Header Forensics Models
+# =============================================================================
+
+@dataclass
+class IPAddressEvidence:
+    """
+    Forensic record of an IP address identified in email routing headers.
+
+    Includes standard classification (public, private, loopback, link-local, reserved)
+    derived deterministically via Python's ipaddress module.
+    """
+    ip: str
+    version: int                              # 4 or 6
+    classification: str                       # 'public', 'private', 'loopback', etc.
+    header_source: str                        # e.g., 'Received[0]', 'X-Originating-IP'
+    associated_host: Optional[str] = None     # Hostname paired in the header if available
+    evidence_position: int = 0
+    warnings: List[str] = field(default_factory=list)
+
+
+@dataclass
+class ReceivedHop:
+    """
+    Forensic record of a single Received header hop in the message transit chain.
+    """
+    hop_index_physical: int                   # Physical position (0 = topmost/final)
+    hop_index_chronological: Optional[int] = None  # Chronological route (0 = earliest)
+    raw_header: str = ""
+    from_host: Optional[str] = None
+    from_claimed_ip: Optional[str] = None
+    from_tcp_peer_ip: Optional[str] = None    # Verified TCP connecting IP in brackets if present
+    by_host: Optional[str] = None
+    by_ip: Optional[str] = None
+    with_protocol: Optional[str] = None       # e.g., 'ESMTPS', 'ESMTP'
+    id_identifier: Optional[str] = None
+    for_recipient: Optional[str] = None
+    timestamp_raw: Optional[str] = None
+    timestamp_parsed: Optional[datetime] = None
+    delay_seconds: Optional[float] = None     # Transit delay relative to previous chronological hop
+    extracted_ips: List[IPAddressEvidence] = field(default_factory=list)
+    is_timestamp_anomaly: bool = False        # Clock skew, negative transit delay, or missing date
+    parsing_warnings: List[str] = field(default_factory=list)
+
+
+@dataclass
+class RouteAnalysis:
+    """
+    Reconstructed mail routing route and hop timeline.
+
+    Maintains strict separation between physical appearance order and
+    apparent chronological transit sequence.
+    """
+    hops_physical: List[ReceivedHop] = field(default_factory=list)
+    hops_chronological: List[ReceivedHop] = field(default_factory=list)
+    total_hops: int = 0
+    has_timestamp_anomalies: bool = False
+    has_missing_timestamps: bool = False
+    apparent_originating_hop: Optional[ReceivedHop] = None
+    apparent_entry_gateway_hop: Optional[ReceivedHop] = None
+    all_extracted_ips: List[IPAddressEvidence] = field(default_factory=list)
+    summary_notes: List[str] = field(default_factory=list)
+
+
+@dataclass
+class IdentityAddress:
+    """Structured identity representation of a single email address."""
+    display_name: Optional[str] = None
+    address: str = ""
+    domain: str = ""
+    local_part: str = ""
+    raw: str = ""
+
+
+@dataclass
+class SenderIdentityAnalysis:
+    """
+    Comparative forensic evaluation of sender identity fields across headers.
+    """
+    from_addresses: List[IdentityAddress] = field(default_factory=list)
+    sender_address: Optional[IdentityAddress] = None
+    reply_to_addresses: List[IdentityAddress] = field(default_factory=list)
+    return_path_address: Optional[IdentityAddress] = None
+    to_addresses: List[IdentityAddress] = field(default_factory=list)
+    cc_addresses: List[IdentityAddress] = field(default_factory=list)
+    is_from_reply_to_mismatch: bool = False
+    is_from_sender_mismatch: bool = False
+    is_from_return_path_mismatch: bool = False
+    is_display_name_spoofed: bool = False
+    has_multiple_from: bool = False
+    notes: List[str] = field(default_factory=list)
+
+
+@dataclass
+class AuthenticationResultItem:
+    """Individual protocol verdict reported inside an Authentication-Results header."""
+    protocol: str                             # 'spf', 'dkim', 'dmarc', 'arc'
+    verdict: str                              # 'pass', 'fail', 'softfail', 'neutral', etc.
+    identity: Optional[str] = None
+    properties: Dict[str, str] = field(default_factory=dict)
+    reason: Optional[str] = None
+
+
+@dataclass
+class AuthenticationHeaderAnalysis:
+    """
+    Analysis of an individual upstream Authentication-Results header,
+    including trust assessment against configured gateway allowlists.
+    """
+    header_index: int
+    raw_header: str
+    authserv_id: Optional[str] = None
+    is_trusted_gateway: bool = False
+    trust_decision_reason: str = ""
+    is_malformed: bool = False
+    results: List[AuthenticationResultItem] = field(default_factory=list)
+    parsing_warnings: List[str] = field(default_factory=list)
+
+
+@dataclass
+class HeaderEvidence:
+    """Forensic evidence pointer supporting an observation."""
+    header_name: str
+    header_value: str
+    position: Optional[int] = None
+    context: Optional[str] = None
+
+
+@dataclass
+class HeaderFinding:
+    """
+    Deterministic header investigation observation with explanation and limitations.
+    """
+    finding_id: str                           # e.g., 'HDR-ID-001'
+    category: str                             # 'IDENTITY', 'ROUTING', 'AUTHENTICATION', 'ANOMALY'
+    severity: str                             # 'INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'
+    confidence: str                           # 'LOW', 'MEDIUM', 'HIGH'
+    title: str
+    explanation: str
+    limitations: str
+    evidence: List[HeaderEvidence] = field(default_factory=list)
+
+
+def _serialize_forensic_obj(obj: Any) -> Any:
+    """Helper serializer converting datetime instances to ISO-8601 strings."""
+    if isinstance(obj, datetime):
+        return obj.isoformat()
+    if isinstance(obj, list):
+        return [_serialize_forensic_obj(item) for item in obj]
+    if isinstance(obj, dict):
+        return {k: _serialize_forensic_obj(v) for k, v in obj.items()}
+    return obj
+
+
+@dataclass
+class HeaderForensicsReport:
+    """
+    Comprehensive header forensics report covering route reconstruction,
+    identity analysis, upstream authentication trust, and findings.
+    """
+    route_analysis: RouteAnalysis
+    sender_identity: SenderIdentityAnalysis
+    auth_headers: List[AuthenticationHeaderAnalysis]
+    findings: List[HeaderFinding]
+    all_ips: List[IPAddressEvidence]
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert report to serializable dictionary."""
+        raw_dict = asdict(self)
+        return _serialize_forensic_obj(raw_dict)  # type: ignore[no-any-return]
+
+    def to_json(self, indent: int = 2) -> str:
+        """Serialize report to indented JSON string."""
+        return json.dumps(self.to_dict(), indent=indent)
+

@@ -1,0 +1,10 @@
+Received: by internal-queue.example.com id 999888
+Received: from originating.example.org ([192.0.2.10]) by relay.example.com with ESMTP id 555666; Fri, 20 Nov 2026 15:30:00 +0000
+From: sender@example.org
+To: receiver@example.com
+Subject: Missing Timestamp in Hop
+Date: Fri, 20 Nov 2026 15:29:50 +0000
+Message-ID: <missing-time-012@example.org>
+Content-Type: text/plain; charset="utf-8"
+
+This email has a Received hop that omits the date-time segment.

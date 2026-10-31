@@ -11,13 +11,23 @@ from phishlens.core.exceptions import (
 )
 from phishlens.core.ingestion_service import IngestionService
 from phishlens.core.models import (
+    AuthenticationHeaderAnalysis,
+    AuthenticationResultItem,
     HeaderCollection,
+    HeaderEvidence,
     HeaderField,
+    HeaderFinding,
+    HeaderForensicsReport,
+    IdentityAddress,
+    IPAddressEvidence,
     MessageMetadata,
     MIMEPart,
     ParsedEmail,
     ParsingIssue,
+    ReceivedHop,
+    RouteAnalysis,
     SafetyLimits,
+    SenderIdentityAnalysis,
 )
 
 __all__ = [
@@ -36,4 +46,14 @@ __all__ = [
     "MessageMetadata",
     "ParsedEmail",
     "IngestionService",
+    "IPAddressEvidence",
+    "ReceivedHop",
+    "RouteAnalysis",
+    "IdentityAddress",
+    "SenderIdentityAnalysis",
+    "AuthenticationResultItem",
+    "AuthenticationHeaderAnalysis",
+    "HeaderEvidence",
+    "HeaderFinding",
+    "HeaderForensicsReport",
 ]

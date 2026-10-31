@@ -8,11 +8,11 @@ import phishlens
 
 
 def test_phishlens_metadata():
-    """Verify package metadata constants established in M1."""
-    assert phishlens.__version__ == "0.1.0.dev1"
+    """Verify package metadata constants established in M2."""
+    assert phishlens.__version__ == "0.1.0.dev2"
     assert phishlens.__project__ == "PhishLens"
     assert phishlens.__project_number__ == "03"
-    assert phishlens.__milestone__ == "M1"
+    assert phishlens.__milestone__ == "M2"
 
 def test_required_docs_exist(project_root: pathlib.Path):
     """Verify all 9 mandatory specification and architecture documents exist."""
@@ -26,6 +26,8 @@ def test_required_docs_exist(project_root: pathlib.Path):
         "docs/ACCEPTANCE_TESTS.md",
         "docs/PRIVACY.md",
         "docs/IMPLEMENTATION_PLAN.md",
+        "docs/HEADER_FORENSICS.md",
+        "docs/ROUTE_RECONSTRUCTION.md",
     ]
     for rel_path in required_docs:
         doc_path = project_root / rel_path

@@ -1,0 +1,12 @@
+Return-Path: <bounce-handler@bounces.service.example.net>
+From: "Customer Support" <support@brand.example.com>
+Sender: "Mailing Delivery Agent" <agent@marketing.example.org>
+Reply-To: "Ticket Collector" <phish-inbox@suspicious.example.net>
+To: target-user@example.com
+Subject: Notice Regarding Your Account
+Date: Sat, 21 Nov 2026 08:00:00 +0000
+Message-ID: <identity-mismatch-013@brand.example.com>
+Content-Type: text/plain; charset="utf-8"
+
+This email features deliberate misalignments between Return-Path, From, Sender,
+and Reply-To for identity investigation rule verification.

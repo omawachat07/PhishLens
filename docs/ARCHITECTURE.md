@@ -58,13 +58,19 @@ flowchart TD
 - **Behavior**: Uses Python's standard-library email policy (`email.policy.default`) augmented with defensive wrapper guards.
 - **Inviolable Invariant**: The original raw byte stream is stored uncorrupted to ensure hash integrity and legal forensic defensibility.
 
-### 2.2 Routing-Hop Reconstruction Engine (`phishlens.parsers.hops`)
-- **Boundary Responsibility**: Parses the chain of `Received` headers.
+### 2.2 Routing-Hop Reconstruction & Header Forensics (`phishlens.parsers.hops`, `identity`, `auth_results`, `header_forensics`)
+- **Boundary Responsibility**: Reconstructs transit hops, classifies IP networks, analyzes sender identity fields, and evaluates gateway trust.
 - **Forensic Logic**:
-  - Traversal runs bottom-to-top to trace the message from the originating client MTA to the receiving border gateway.
-  - Computes inter-hop transit delays ($\Delta t$).
-  - Validates IP syntax, identifies private/RFC 1918 addresses, and determines public egress nodes.
-  - Detects forged or fabricated header lines injected by malicious upstream senders.
+  - Traversal maps physical appearance order (top-to-bottom, receiving gateway at index 0) to apparent chronological order (bottom-to-top).
+  - Computes inter-hop transit delays ($\Delta t$) and flags negative latency anomalies ($\Delta t < -60\text{ s}$).
+  - Extracts and classifies IPv4/IPv6 addresses (public, private, loopback, link-local, reserved) using Python's `ipaddress` library without external network calls.
+  - Normalizes and compares sender identity fields (From, Sender, Reply-To, Return-Path) and detects display name deception.
+  - Assesses `Authentication-Results` trustworthiness against an explicit gateway allowlist (`authserv-id`).
+- **Forensic Principle: Apparent Route vs. Verified Network Provenance**:
+  - Reconstructing hops produces an *apparent* route based on prepended MTA records.
+  - An adversary controlling an upstream server can inject synthetic, forged `Received` headers.
+  - Only hops within the recipient's administrative control or validated by cryptographic seals (e.g. ARC) possess verified network provenance.
+  - The earliest visible hop must never be claimed to be the confirmed originating sender.
 
 ### 2.3 Authentication Engine (`phishlens.auth`)
 - **Boundary Responsibility**: Independently verifies SPF, DKIM, DMARC, and ARC protocols.

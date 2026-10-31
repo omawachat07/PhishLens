@@ -1,0 +1,9 @@
+From: "Executive Security <security@trusted-bank.example>" <attacker@external.example.net>
+To: victim@example.com
+Subject: Security Alert: Password Expiration Notice
+Date: Sat, 21 Nov 2026 10:15:00 +0000
+Message-ID: <display-spoof-014@external.example.net>
+Content-Type: text/plain; charset="utf-8"
+
+This email features a display name masquerading trick where the display name
+contains a high-value address differing from the actual sender mailbox.

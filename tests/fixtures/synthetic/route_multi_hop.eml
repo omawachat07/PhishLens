@@ -1,0 +1,22 @@
+Received: from internal-filter.example.com (internal-filter.example.com [10.20.30.40])
+ by mailbox.internal.example.com (Postfix) with ESMTP id 987654321
+ for <analyst@example.com>; Fri, 20 Nov 2026 12:00:15 +0000
+Received: from border-gw.example.com (border-gw.example.com [93.184.216.34])
+ by internal-filter.example.com (Postfix) with ESMTPS id 456789123;
+ Fri, 20 Nov 2026 12:00:10 +0000
+Received: from mail-out.partner.example.org (mail-out.partner.example.org [198.51.100.25])
+ by border-gw.example.com (ESMTPS) with ESMTPS id 123456789
+ for <analyst@example.com>; Fri, 20 Nov 2026 12:00:02 +0000
+Received: from client-workstation.partner.example.org ([IPv6:2606:2800:220:1:248:1893:25c8:1946])
+ by mail-out.partner.example.org (Postfix) with ESMTPA id 11223344;
+ Fri, 20 Nov 2026 11:59:50 +0000
+From: partner@partner.example.org
+To: analyst@example.com
+Subject: Multi-Hop Synthetic Route Sample
+Date: Fri, 20 Nov 2026 11:59:45 +0000
+Message-ID: <route-multi-010@partner.example.org>
+Content-Type: text/plain; charset="utf-8"
+
+This is a synthetic 4-hop email trace demonstrating chronological transit
+from an IPv6 client workstation through partner MTA, border gateway,
+and internal filter to the destination mailbox.
