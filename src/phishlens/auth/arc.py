@@ -175,20 +175,26 @@ class ARCAnalyzer:
                 verification_type="independently_verified",
             )
 
+        dns_timeouts: List[str] = []
+
         def dns_callback(name, **kwargs):
             qname = name.decode("utf-8", errors="replace") if isinstance(name, bytes) else str(name)
             recs, obs = self.resolver.resolve_txt(qname)
             if obs.status == "TIMEOUT":
+                dns_timeouts.append(qname)
                 raise dkim.DnsTimeoutError(f"DNS timeout querying {qname}")
             return recs[0].encode("utf-8") if recs else None
 
         try:
             cv_res, result_dicts, reason = dkim.arc_verify(raw_bytes, dnsfunc=dns_callback)
-            # cv_res is dkim.CV_Pass, dkim.CV_Fail, or dkim.CV_None
-            if cv_res == dkim.CV_Pass:
+
+            if dns_timeouts:
+                status = "temperror"
+                err = f"DNS query timed out resolving ARC key for '{dns_timeouts[0]}'"
+            elif cv_res in (dkim.CV_Pass, b"pass", "pass"):
                 status = "pass"
                 err = None
-            elif cv_res == dkim.CV_Fail:
+            elif cv_res in (dkim.CV_Fail, b"fail", "fail"):
                 status = "fail"
                 err = f"Cryptographic seal or message signature verification failed: {reason}"
             else:
@@ -203,7 +209,17 @@ class ARCAnalyzer:
                 is_chain_complete=True,
                 error_or_limitation=err,
                 verification_type="independently_verified",
-                details={"reason": reason, "raw_cv": str(cv_res)},
+                details={"reason": reason, "raw_cv": str(cv_res), "results": result_dicts},
+            )
+        except dkim.DnsTimeoutError as exc:
+            return ARCResult(
+                status="temperror",
+                evidence=evidence,
+                chain_length=chain_length,
+                instances_found=sorted_instances,
+                is_chain_complete=True,
+                error_or_limitation=f"DNS query timed out resolving ARC key: {exc}",
+                verification_type="independently_verified",
             )
         except Exception as exc:
             return ARCResult(

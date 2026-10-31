@@ -441,12 +441,12 @@ class DKIMResult:
 @dataclass
 class DMARCResult:
     """
-    Independent RFC 7489 DMARC policy and alignment evaluation outcome.
+    Independent RFC 9989 (superseding RFC 7489) DMARC policy and alignment outcome.
     """
 
     status: str  # 'pass', 'fail', 'none', 'temperror', 'permerror'
     evidence: List[AuthenticationEvidence] = field(default_factory=list)
-    method: str = "DMARC"
+    method: str = "DMARC (RFC 9989)"
     timestamp: datetime = field(default_factory=datetime.now)
     relevant_domain: Optional[str] = None
     from_domain: Optional[str] = None
@@ -454,7 +454,10 @@ class DMARCResult:
     record: Optional[str] = None
     policy: Optional[str] = None  # 'none', 'quarantine', 'reject'
     subdomain_policy: Optional[str] = None
-    percentage: int = 100
+    np_policy: Optional[str] = None  # RFC 9989 non-existent subdomain policy
+    psd_tag: Optional[str] = None  # RFC 9989 public suffix domain flag ('y', 'n', 'u')
+    tree_walk_queries: List[str] = field(default_factory=list)
+    percentage: int = 100  # Deprecated in RFC 9989; 100% policy enforcement mandated
     spf_alignment: Optional[str] = None  # 'relaxed', 'strict'
     spf_aligned: bool = False
     dkim_alignment: Optional[str] = None  # 'relaxed', 'strict'

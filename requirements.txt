@@ -12,6 +12,7 @@ tldextract>=5.1.0
 # DKIM & ARC cryptographic signature verification
 # License: BSD-3-Clause
 dkimpy>=1.1.8
+authres>=1.2.0
 
 # Internationalized Domain Names (IDNA 2008 / Punycode handling)
 # License: BSD-3-Clause

@@ -171,3 +171,95 @@ def test_dmarc_dns_timeout():
     res = evaluator.evaluate("user@example.com", None, [])
     assert res.status == "temperror"
     assert "timed out" in (res.error_or_limitation or "").lower()
+
+
+def test_dmarc_rfc9989_tree_walk_deep_nesting_truncation():
+    """Verify RFC 9989 §4.8 label truncation for author domains with >= 8 labels."""
+    # 9 labels: one.two.three.four.five.six.seven.corp.example.com
+    # RFC 9989 mandates truncating leftmost labels to at most 7 before continuing walk
+    resolver = MockDNSResolver(
+        {
+            ("_dmarc.corp.example.com", "TXT"): ["v=DMARC1; p=reject;"],
+        }
+    )
+    evaluator = DMARCEvaluator(resolver)
+    from_dom = "one.two.three.four.five.six.seven.corp.example.com"
+    res = evaluator.evaluate(f"user@{from_dom}", None, [])
+
+    assert res.status == "fail"
+    assert res.policy == "reject"
+    # Ensure tree walk queries were executed and capped without DoS
+    assert len(res.tree_walk_queries) <= 8
+    assert "_dmarc.corp.example.com" in res.tree_walk_queries
+
+
+def test_dmarc_rfc9989_psd_tag_boundary():
+    """Verify RFC 9989 psd=y tag halts tree walk so subdomains do not inherit PSD policy."""
+    resolver = MockDNSResolver(
+        {
+            # PSD (e.g. shared platform / registry) publishes psd=y
+            ("_dmarc.shared-platform.example.com", "TXT"): ["v=DMARC1; p=reject; psd=y;"],
+        }
+    )
+    evaluator = DMARCEvaluator(resolver)
+    # Tenant subdomain under PSD
+    res = evaluator.evaluate("user@tenant.shared-platform.example.com", None, [])
+
+    # Tenant must NOT inherit the PSD's p=reject policy
+    assert res.status == "none"
+    assert res.policy is None
+    assert "No DMARC record found" in (res.error_or_limitation or "")
+
+
+def test_dmarc_rfc9989_np_nonexistent_subdomain_policy():
+    """Verify RFC 9989 np= tag takes precedence when subdomain is non-existent."""
+    resolver = MockDNSResolver(
+        {
+            ("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none; sp=quarantine; np=reject;"],
+        }
+    )
+    evaluator = DMARCEvaluator(resolver)
+
+    # 1. Normal existing subdomain uses sp=quarantine
+    res_exist = evaluator.evaluate(
+        "user@active.example.com", None, [], is_subdomain_nonexistent=False
+    )
+    assert res_exist.status == "fail"
+    assert res_exist.disposition == "quarantine"
+
+    # 2. Non-existent subdomain uses np=reject
+    res_nonexist = evaluator.evaluate(
+        "user@random-nx.example.com", None, [], is_subdomain_nonexistent=True
+    )
+    assert res_nonexist.status == "fail"
+    assert res_nonexist.disposition == "reject"
+    assert res_nonexist.np_policy == "reject"
+
+
+def test_dmarc_rfc9989_pct_deprecation_100_percent_enforcement():
+    """Verify RFC 9989 mandates 100% enforcement, obsoleting pct= sampling tag."""
+    resolver = MockDNSResolver(
+        {
+            ("_dmarc.example.com", "TXT"): ["v=DMARC1; p=reject; pct=20;"],
+        }
+    )
+    evaluator = DMARCEvaluator(resolver)
+    res = evaluator.evaluate("user@example.com", None, [])
+
+    assert res.status == "fail"
+    assert res.percentage == 100  # 100% enforcement mandated by RFC 9989
+    assert res.disposition == "reject"
+    # Ensure deprecation note is captured in evidence
+    assert any(e.key == "pct_tag_deprecated" for e in res.evidence)
+
+
+def test_dmarc_rfc9989_tree_walk_query_cap_8():
+    """Verify RFC 9989 tree walk never exceeds the 8-query cap."""
+    # Deeply nested domain where no records exist anywhere
+    resolver = MockDNSResolver()
+    evaluator = DMARCEvaluator(resolver)
+    from_dom = "l1.l2.l3.l4.l5.l6.l7.l8.l9.l10.example.com"
+    res = evaluator.evaluate(f"user@{from_dom}", None, [])
+
+    assert res.status == "none"
+    assert len(res.tree_walk_queries) <= 8

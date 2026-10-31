@@ -327,8 +327,8 @@ class AuthenticationRulesEngine:
                     confidence="HIGH",
                     title="No DMARC Record Published",
                     explanation=(
-                        f"Domain '{dmarc.from_domain}' has not published an RFC 7489 "
-                        "DMARC policy record."
+                        f"Domain '{dmarc.from_domain}' has not published an RFC 9989 "
+                        "(formerly RFC 7489) DMARC policy record."
                     ),
                     limitations=(
                         "Sending domain has not deployed DMARC protection against "
