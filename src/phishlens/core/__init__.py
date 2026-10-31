@@ -1,5 +1,12 @@
 """Core data models, configuration loader, and pipeline orchestrator contracts."""
 
+from phishlens.core.attachment_models import (
+    ArchiveEntryInfo,
+    ArchiveSafetyLimits,
+    AttachmentFinding,
+    AttachmentInspectionReport,
+    InspectedAttachment,
+)
 from phishlens.core.exceptions import (
     EmailTooLargeError,
     EmptyEmailError,
@@ -86,4 +93,9 @@ __all__ = [
     "LookalikeMatch",
     "URLFinding",
     "URLAnalysisReport",
+    "ArchiveSafetyLimits",
+    "ArchiveEntryInfo",
+    "InspectedAttachment",
+    "AttachmentFinding",
+    "AttachmentInspectionReport",
 ]
