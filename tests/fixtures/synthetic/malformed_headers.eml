@@ -1,0 +1,11 @@
+From: sender@example.com
+CorruptedHeaderLineWithoutColonHere
+Bad Header Name With Spaces: SomeValue
+To: recipient@example.com
+Date: Sat, 14 Nov 2026 12:00:00 +0000
+Message-ID: <malformed-005@example.com>
+Subject: Malformed Header Ingestion Test
+Content-Type: text/plain; charset="utf-8"
+
+This message contains malformed header lines to verify that PhishLens does not
+silently drop corrupted or non-standard headers.

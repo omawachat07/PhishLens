@@ -1,0 +1,16 @@
+Received: from mail-relay1.example.com (192.0.2.1) by mx.example.com (198.51.100.1) with ESMTP id ABC1234; Fri, 13 Nov 2026 10:00:00 +0000
+Received: from internal-app.example.com (10.0.0.15) by mail-relay1.example.com (192.0.2.1) with SMTP id DEF5678; Fri, 13 Nov 2026 09:59:55 +0000
+Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=sender@example.com
+Authentication-Results: mx.example.com; dkim=pass header.d=example.com
+From: sender@example.com
+To: primary-recipient@example.com
+To: secondary-recipient@example.com
+Subject: Duplicate Headers Test
+Date: Fri, 13 Nov 2026 09:59:50 +0000
+Message-ID: <duplicate-headers-004@example.com>
+X-Custom-Header: Alpha-1
+X-Custom-Header: Beta-2
+X-Custom-Header: Gamma-3
+Content-Type: text/plain; charset="utf-8"
+
+Test email verifying preservation of duplicate headers and their exact relative order.

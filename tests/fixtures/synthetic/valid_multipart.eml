@@ -1,0 +1,28 @@
+From: alerts@example.net
+To: secops@example.net
+Subject: Synthetic Multipart Report
+Date: Thu, 12 Nov 2026 18:00:00 +0000
+Message-ID: <multipart-003@example.net>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="----=_NextPart_000_01D2"
+
+------=_NextPart_000_01D2
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Please find the attached monthly summary report.
+This is harmless synthetic text.
+
+------=_NextPart_000_01D2
+Content-Type: application/pdf; name="report.pdf"
+Content-Disposition: attachment; filename="report.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKJcTl8uXrCjEgMCBvYmoKPDwgL1R5cGUgL0NhdGFsb2cgL1BhZ2VzIDIgMCBSID4+
+CmVuZG9iagoyIDAgb2JqCjw8IC9UeXBlIC9QYWdlcyAvS2lkcyBbMyAwIFJdIC9Db3VudCAxID4+
+CmVuZG9iagozIDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgPj4KZW5kb2JqCnhy
+ZWYKMCA0CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNSAwMDAwMCBuIAowMDAwMDAwMDY4
+IDAwMDAwIG4gCjAwMDAwMDAxMjUgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA0IC9Sb290IDEg
+MCBSID4+CnN0YXJ0eHJlZgoxNzUKJSVFT0YK
+
+------=_NextPart_000_01D2--

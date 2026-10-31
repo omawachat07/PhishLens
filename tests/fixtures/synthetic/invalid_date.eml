@@ -1,0 +1,10 @@
+From: scheduler@example.com
+To: user@example.com
+Subject: Invalid Date Header Test
+Date: NonexistentDay, 45 InvalidMonth 2099 99:99:99 +9999
+Message-ID: <invalid-date-006@example.com>
+Content-Type: text/plain; charset="utf-8"
+
+This email contains a completely unparseable RFC 2822 Date header.
+PhishLens should record the raw string and display value while noting
+a structured warning, without raising an unhandled exception.

@@ -1,0 +1,15 @@
+From: newsletter@example.org
+To: subscriber@example.org
+Subject: Monthly Newsletter HTML
+Date: Wed, 11 Nov 2026 09:15:00 +0000
+Message-ID: <html-msg-002@example.org>
+Content-Type: text/html; charset="utf-8"
+
+<!DOCTYPE html>
+<html>
+<head><title>Test Newsletter</title></head>
+<body>
+<h1>Harmless Synthetic HTML</h1>
+<p>This is a synthetic HTML body designed for parser verification.</p>
+</body>
+</html>

@@ -1,0 +1,9 @@
+From: sender@example.com
+To: recipient@example.com
+Subject: Standard Clean Plaintext Message
+Date: Tue, 10 Nov 2026 14:30:00 +0000
+Message-ID: <clean-plain-001@example.com>
+Content-Type: text/plain; charset="utf-8"
+
+This is a harmless synthetic plain text email for testing RFC 5322 ingestion.
+It contains standard ASCII characters and conforms to basic email standards.

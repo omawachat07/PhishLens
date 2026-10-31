@@ -2,16 +2,17 @@
 Foundation tests verifying Milestone M0 project structure, metadata, and packaging.
 """
 
-import sys
 import pathlib
+
 import phishlens
 
+
 def test_phishlens_metadata():
-    """Verify package metadata constants established in M0."""
-    assert phishlens.__version__ == "0.1.0.dev0"
+    """Verify package metadata constants established in M1."""
+    assert phishlens.__version__ == "0.1.0.dev1"
     assert phishlens.__project__ == "PhishLens"
     assert phishlens.__project_number__ == "03"
-    assert phishlens.__milestone__ == "M0"
+    assert phishlens.__milestone__ == "M1"
 
 def test_required_docs_exist(project_root: pathlib.Path):
     """Verify all 9 mandatory specification and architecture documents exist."""

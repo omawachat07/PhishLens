@@ -1,0 +1,5 @@
+Subject: Anomaly Notification Without Standard Headers
+Content-Type: text/plain; charset="utf-8"
+
+This message intentionally omits From, Date, and Message-ID headers to test
+missing header handling and warning generation.

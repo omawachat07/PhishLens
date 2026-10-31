@@ -1,7 +1,9 @@
 """Global pytest configuration, fixtures, and environment setup for PhishLens."""
 
 import pathlib
+
 import pytest
+
 
 @pytest.fixture(scope="session")
 def project_root() -> pathlib.Path:

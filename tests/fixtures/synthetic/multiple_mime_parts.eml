@@ -1,0 +1,40 @@
+From: data-team@example.com
+To: analyst@example.com
+Subject: Quarterly Dataset and Notes
+Date: Mon, 16 Nov 2026 11:30:00 +0000
+Message-ID: <multi-parts-008@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="====_Main_Boundary_1234_===="
+
+--====_Main_Boundary_1234_====
+Content-Type: multipart/alternative; boundary="====_Alt_Boundary_5678_===="
+
+--====_Alt_Boundary_5678_====
+Content-Type: text/plain; charset="utf-8"
+
+Quarterly results summary plain text.
+
+--====_Alt_Boundary_5678_====
+Content-Type: text/html; charset="utf-8"
+
+<p>Quarterly results summary <b>HTML</b>.</p>
+
+--====_Alt_Boundary_5678_====--
+
+--====_Main_Boundary_1234_====
+Content-Type: text/csv; name="metrics.csv"
+Content-Disposition: attachment; filename="metrics.csv"
+Content-Transfer-Encoding: 7bit
+
+id,metric,value
+1,queries,5420
+2,latency_ms,45
+
+--====_Main_Boundary_1234_====
+Content-Type: text/plain; name="notes.txt"
+Content-Disposition: attachment; filename="notes.txt"
+Content-Transfer-Encoding: 7bit
+
+Synthetic harmless notes attachment.
+
+--====_Main_Boundary_1234_====--
