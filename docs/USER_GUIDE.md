@@ -1,6 +1,17 @@
 # PhishLens SOC Web Interface User Guide (Milestone M9)
 
-## 1. Launching the Web Application
+## 1. Prerequisites & Installation
+
+Ensure PhishLens is installed with UI support:
+```bash
+# Install with UI dependencies
+pip install -e ".[ui]"
+
+# Or install all development and UI dependencies
+pip install -e ".[dev,ui,enrichment]"
+```
+
+## 2. Launching the Web Application
 
 To launch the PhishLens Streamlit interface:
 ```bash
@@ -8,7 +19,7 @@ streamlit run src/phishlens/ui/app.py
 ```
 By default, the server listens at `http://localhost:8501`.
 
-## 2. Navigating the Interface
+## 3. Navigating the Interface
 
 ### 📊 Operations Dashboard
 - High-level KPIs: Total investigations, malicious phishing detections, suspicious alerts, and average risk score.

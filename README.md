@@ -147,8 +147,11 @@ python -m venv .venv
 # Linux/macOS:
 source .venv/bin/activate
 
-# Install core and development dependencies
+# Install core, development, and UI dependencies
 pip install -e ".[dev,ui,enrichment]"
+
+# Or for development and UI without enrichment:
+# pip install -e ".[dev,ui]"
 ```
 
 ### Configuration
