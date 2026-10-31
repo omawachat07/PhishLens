@@ -9,7 +9,6 @@ Guarantees:
 - Graceful offline fallback if providers are unconfigured or unavailable.
 """
 
-import ipaddress
 from typing import Dict, List, Optional, Set, Tuple
 from urllib.parse import urlparse
 
@@ -21,6 +20,7 @@ from phishlens.enrichment.models import (
     ReputationReport,
     ReputationResult,
 )
+from phishlens.parsers.hops import IPClassifier
 
 
 class EnrichmentService:
@@ -272,10 +272,5 @@ class EnrichmentService:
         return cleaned
 
     def _is_public_ip(self, ip_str: str) -> bool:
-        try:
-            addr = ipaddress.ip_address(ip_str)
-            return addr.is_global and not (
-                addr.is_private or addr.is_loopback or addr.is_reserved or addr.is_link_local
-            )
-        except ValueError:
-            return False
+        """Verify strict public eligibility excluding private and special-purpose IP space."""
+        return IPClassifier.is_public_eligible(ip_str)

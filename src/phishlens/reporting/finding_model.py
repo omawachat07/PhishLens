@@ -70,6 +70,10 @@ class UnifiedFinding:
     score_impact: float
     evidence: List[Dict[str, Any]] = field(default_factory=list)
     subsystem_source: Optional[str] = None
+    observable_id: Optional[str] = None
+    correlation_key: Optional[str] = None
+    raw_score_impact: float = 0.0
+    corroboration_note: Optional[str] = None
 
 
 @dataclass

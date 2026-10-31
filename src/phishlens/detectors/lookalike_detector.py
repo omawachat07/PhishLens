@@ -242,7 +242,10 @@ class LookalikeDetector:
             # 5. Typosquatting / Edit-Distance Lookalike
             # Compute Damerau-Levenshtein distance against candidate domain label
             dist = damerau_levenshtein_distance(candidate_domain, brand_lower)
-            if 0 < dist <= self.config.levenshtein_threshold:
+            # For short brand names (<= 3 chars, e.g. dhl), restrict typosquatting distance
+            # to 1 to prevent false positives on arbitrary 3-letter domains.
+            max_allowed_dist = 1 if len(brand_lower) <= 3 else self.config.levenshtein_threshold
+            if 0 < dist <= max_allowed_dist:
                 # Classify specific typo technique
                 len_diff = len(candidate_domain) - len(brand_lower)
                 if len_diff == 0:

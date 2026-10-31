@@ -82,6 +82,8 @@ ehthumbs_vista.db
 !tests/fixtures/synthetic/*.eml
 !tests/fixtures/synthetic/*.msg
 !tests/fixtures/validation_corpus/*.eml
+data/
+*.tar.bz2
 
 # Local database and analysis runs
 *.sqlite

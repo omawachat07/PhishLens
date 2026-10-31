@@ -10,9 +10,10 @@ homoglyphs, IP-literal hosts, and registrable domain boundaries:
 - Flags deceptive subdomain structures and abnormal label formatting.
 """
 
-import ipaddress
 import unicodedata
 from typing import Dict, List, Optional, Set
+
+from phishlens.parsers.hops import IPClassifier
 
 try:
     import idna
@@ -158,7 +159,6 @@ class DomainIntelligenceEngine:
             host_to_analyze = host_to_analyze[:-1]
 
         # 1. IP literal detection & classification
-        ip_obj = None
         is_ip_literal = False
         ip_version: Optional[int] = None
         ip_classification: Optional[str] = None
@@ -168,22 +168,11 @@ class DomainIntelligenceEngine:
         if ip_candidate.startswith("[") and ip_candidate.endswith("]"):
             ip_candidate = ip_candidate[1:-1]
 
-        try:
-            ip_obj = ipaddress.ip_address(ip_candidate)
+        ip_ver, ip_cls, _ = IPClassifier.classify(ip_candidate)
+        if ip_ver is not None:
             is_ip_literal = True
-            ip_version = ip_obj.version
-            if ip_obj.is_loopback:
-                ip_classification = "loopback"
-            elif ip_obj.is_private:
-                ip_classification = "private"
-            elif ip_obj.is_reserved:
-                ip_classification = "reserved"
-            elif ip_obj.is_link_local:
-                ip_classification = "link_local"
-            else:
-                ip_classification = "public"
-        except ValueError:
-            is_ip_literal = False
+            ip_version = ip_ver
+            ip_classification = ip_cls
 
         if is_ip_literal:
             return DomainIntelligence(

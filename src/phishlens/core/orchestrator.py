@@ -19,6 +19,7 @@ from phishlens.enrichment.base import BaseReputationProvider
 from phishlens.enrichment.models import ConsentRecord, ReputationReport
 from phishlens.enrichment.service import EnrichmentService
 from phishlens.parsers.header_forensics import HeaderForensicsAnalyzer
+from phishlens.parsers.hops import IPClassifier
 from phishlens.reporting.report_generator import InvestigationReport
 from phishlens.storage.database import InvestigationDatabase
 
@@ -111,7 +112,13 @@ class PhishLensEngine:
             # Collect observables
             domains = [d.domain for d in url_report.domains_analyzed if d.domain]
             hashes = [a.sha256 for a in attachment_report.inspected_attachments]
-            public_ips = [ip.ip for ip in header_report.all_ips if ip.classification == "public"]
+            public_ips = [
+                ip.ip for ip in header_report.all_ips if IPClassifier.is_public_eligible(ip.ip)
+            ]
+            for d in url_report.domains_analyzed:
+                if d.is_ip_literal and IPClassifier.is_public_eligible(d.raw_hostname):
+                    public_ips.append(d.raw_hostname)
+
             reputation_report = self.enrichment_service.enrich(
                 consent=consent,
                 domains=domains,

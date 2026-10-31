@@ -38,14 +38,96 @@ DOCUMENTATION_NETWORKS = (
     ipaddress.ip_network("2001:db8::/32"),
 )
 
+# RFC 6890 and IANA Special-Purpose Address Registries
+SPECIAL_PURPOSE_NETWORKS = (
+    # IPv4 Special Ranges
+    ipaddress.ip_network("0.0.0.0/8"),  # RFC 1122 This host on this network
+    ipaddress.ip_network("10.0.0.0/8"),  # RFC 1918 Private-Use
+    ipaddress.ip_network("100.64.0.0/10"),  # RFC 6598 Shared Address Space (CGNAT)
+    ipaddress.ip_network("127.0.0.0/8"),  # RFC 1122 Loopback
+    ipaddress.ip_network("169.254.0.0/16"),  # RFC 3927 Link-Local
+    ipaddress.ip_network("172.16.0.0/12"),  # RFC 1918 Private-Use
+    ipaddress.ip_network("192.0.0.0/24"),  # RFC 6890 IETF Protocol Assignments
+    ipaddress.ip_network("192.0.2.0/24"),  # RFC 5737 Documentation (TEST-NET-1)
+    ipaddress.ip_network("192.88.99.0/24"),  # RFC 7526 6to4 Relay Anycast
+    ipaddress.ip_network("192.168.0.0/16"),  # RFC 1918 Private-Use
+    ipaddress.ip_network("198.18.0.0/15"),  # RFC 2544 Benchmarking
+    ipaddress.ip_network("198.51.100.0/24"),  # RFC 5737 Documentation (TEST-NET-2)
+    ipaddress.ip_network("203.0.113.0/24"),  # RFC 5737 Documentation (TEST-NET-3)
+    ipaddress.ip_network("224.0.0.0/4"),  # RFC 1112 Multicast
+    ipaddress.ip_network("240.0.0.0/4"),  # RFC 1112 Reserved for Future Use
+    ipaddress.ip_network("255.255.255.255/32"),  # RFC 919 Limited Broadcast
+    # IPv6 Special Ranges
+    ipaddress.ip_network("::1/128"),  # RFC 4291 Loopback
+    ipaddress.ip_network("::/128"),  # RFC 4291 Unspecified
+    ipaddress.ip_network("64:ff9b::/96"),  # RFC 6052 IPv4/IPv6 translation
+    ipaddress.ip_network("64:ff9b:1::/48"),  # RFC 8215 Local-Use IPv4/IPv6 translation
+    ipaddress.ip_network("100::/64"),  # RFC 6666 Discard-Only Prefix
+    ipaddress.ip_network("2001::/23"),  # RFC 2928 IETF Protocol Assignments
+    ipaddress.ip_network("2001:2::/48"),  # RFC 5180 Benchmarking
+    ipaddress.ip_network("2001:db8::/32"),  # RFC 3849 Documentation
+    ipaddress.ip_network("fc00::/7"),  # RFC 4193 Unique Local
+    ipaddress.ip_network("fe80::/10"),  # RFC 4291 Link-Local
+    ipaddress.ip_network("ff00::/8"),  # RFC 4291 Multicast
+)
+
 
 class IPClassifier:
     """
     Forensic IP address classifier using standard Python ipaddress library.
 
     Categorizes IPs into public, private, loopback, link-local, and reserved.
+    Enforces strict public eligibility for threat intelligence enrichment.
     Does NOT infer geolocation or perform outbound DNS lookups.
     """
+
+    @staticmethod
+    def is_public_eligible(ip_str: str) -> bool:
+        """
+        Conservative check determining if an IP address is genuinely eligible
+        for external public reputation enrichment.
+
+        Excludes private, loopback, link-local, unspecified, multicast, reserved,
+        documentation (TEST-NET-1/2/3, 2001:db8::), benchmarking (198.18.0.0/15, 2001:2::),
+        shared address space (100.64.0.0/10), and all non-globally-routable ranges.
+        """
+        if not ip_str or not isinstance(ip_str, str):
+            return False
+
+        clean_ip = ip_str.strip().strip("[]")
+        if clean_ip.lower().startswith("ipv6:"):
+            clean_ip = clean_ip[5:].strip()
+
+        # Handle port suffix if present in IP:port format (IPv4 only; IPv6 uses brackets)
+        if ":" in clean_ip and "." in clean_ip and not clean_ip.startswith("::"):
+            clean_ip = clean_ip.split(":")[0].strip()
+
+        try:
+            ip_obj = ipaddress.ip_address(clean_ip)
+            # Handle IPv4-mapped IPv6 address (::ffff:192.0.2.1)
+            mapped = getattr(ip_obj, "ipv4_mapped", None)
+            if mapped:
+                ip_obj = mapped
+
+            if not ip_obj.is_global:
+                return False
+            if (
+                ip_obj.is_private
+                or ip_obj.is_loopback
+                or ip_obj.is_link_local
+                or ip_obj.is_multicast
+                or ip_obj.is_reserved
+                or ip_obj.is_unspecified
+            ):
+                return False
+
+            for net in SPECIAL_PURPOSE_NETWORKS:
+                if ip_obj.version == net.version and ip_obj in net:
+                    return False
+
+            return True
+        except ValueError:
+            return False
 
     @staticmethod
     def classify(ip_str: str) -> Tuple[Optional[int], str, Optional[str]]:
@@ -68,6 +150,22 @@ class IPClassifier:
             elif ip_obj.is_link_local:
                 classification = "link-local"
             elif any(ip_obj in net for net in DOCUMENTATION_NETWORKS):
+                classification = "reserved"
+            elif any(
+                ip_obj in net
+                for net in SPECIAL_PURPOSE_NETWORKS
+                if net
+                not in (
+                    ipaddress.ip_network("10.0.0.0/8"),
+                    ipaddress.ip_network("172.16.0.0/12"),
+                    ipaddress.ip_network("192.168.0.0/16"),
+                    ipaddress.ip_network("127.0.0.0/8"),
+                    ipaddress.ip_network("169.254.0.0/16"),
+                    ipaddress.ip_network("::1/128"),
+                    ipaddress.ip_network("fe80::/10"),
+                    ipaddress.ip_network("fc00::/7"),
+                )
+            ):
                 classification = "reserved"
             elif ip_obj.is_reserved or ip_obj.is_multicast:
                 classification = "reserved"

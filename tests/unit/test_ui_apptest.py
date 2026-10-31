@@ -179,3 +179,37 @@ def test_ui_malformed_input_handling():
     case_id = at.session_state.get("active_case_id")
     assert case_id is not None
     assert case_id.startswith("PL-")
+
+
+def test_ui_persistence_across_database_reopen(tmp_path):
+    """Verify investigations persist across app restarts using disk database."""
+    db_file = str(tmp_path / "test_persist.sqlite")
+    disk_db = InvestigationDatabase(db_file)
+    engine = PhishLensEngine(database=disk_db, offline_mode=True)
+
+    with open(FIXTURE_PATH, "rb") as f:
+        sample_raw = f.read().decode("utf-8")
+
+    # Session 1: Run analysis and persist
+    at1 = AppTest.from_file(APP_PATH)
+    at1.session_state["db"] = disk_db
+    at1.session_state["engine"] = engine
+    at1.run()
+    at1.sidebar.radio[0].set_value("New Analysis").run()
+    at1.text_area[0].input(sample_raw)
+    next(b for b in at1.button if "Execute Forensic Investigation" in b.label).click().run()
+    case_id = at1.session_state["active_case_id"]
+
+    # Session 2: Fresh app instance connected to same database file
+    reopened_db = InvestigationDatabase(db_file)
+    reopened_engine = PhishLensEngine(database=reopened_db, offline_mode=True)
+    at2 = AppTest.from_file(APP_PATH)
+    at2.session_state["db"] = reopened_db
+    at2.session_state["engine"] = reopened_engine
+    at2.run()
+
+    # Navigate to Case History and confirm case is retrieved from disk
+    at2.sidebar.radio[0].set_value("Case History").run()
+    assert not at2.exception
+    assert len(at2.dataframe) >= 1
+    assert case_id in at2.dataframe[0].value["Case ID"].values
