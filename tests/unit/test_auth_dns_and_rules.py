@@ -302,10 +302,10 @@ def test_arc_cryptographic_verification_mocked():
         assert res_fail.status == "fail"
         assert "verification failed" in (res_fail.error_or_limitation or "").lower()
 
-    # 3. Exception in arc_verify
+    # 3. Exception in arc_verify (RFC 8617 §5.2.1: verification errors report 'fail')
     with patch("dkim.arc_verify", side_effect=ValueError("corrupt arc tags")):
         res_exc = analyzer.analyze(valid_headers)
-        assert res_exc.status == "unverifiable"
+        assert res_exc.status == "fail"
 
 
 def test_dkim_multiple_signatures_and_errors():

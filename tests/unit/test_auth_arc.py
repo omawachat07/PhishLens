@@ -172,8 +172,8 @@ def test_arc_tampered_body_cryptographic_failure():
     assert "verification failed" in (result.error_or_limitation or "").lower()
 
 
-def test_arc_dns_timeout_temperror():
-    """Verify ARC returns temperror when public key DNS lookup times out."""
+def test_arc_dns_timeout_reports_fail_status():
+    """Verify RFC 8617 §5.2.1: DNS timeout during key resolution results in chain status 'fail'."""
     import dkim
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
@@ -201,5 +201,65 @@ def test_arc_dns_timeout_temperror():
     analyzer = ARCAnalyzer(resolver)
 
     result = analyzer.analyze(signed_msg)
-    assert result.status == "temperror"
-    assert "timed out" in (result.error_or_limitation or "").lower()
+    # Per RFC 8617 §5.2.1, status MUST be 'fail' (not 'temperror')
+    assert result.status == "fail"
+    assert "timeout" in (result.error_or_limitation or "").lower()
+    assert any(e.key == "dns_status" and e.value == "TIMEOUT" for e in result.evidence)
+
+
+def test_arc_max_50_sets_enforcement():
+    """Verify RFC 8617 §4.1: ARC chain exceeding 50 sets is rejected."""
+    resolver = MockDNSResolver()
+    analyzer = ARCAnalyzer(resolver)
+
+    # Construct 51 synthetic sets
+    lines = []
+    for i in range(1, 52):
+        cv = "none" if i == 1 else "pass"
+        lines.append(f"ARC-Seal: i={i}; a=rsa-sha256; cv={cv}; d=r{i}.com; s=s; b=x;".encode())
+        lines.append(
+            f"ARC-Message-Signature: i={i}; a=rsa-sha256; d=r{i}.com; s=s; bh=b; b=x;".encode()
+        )
+        lines.append(f"ARC-Authentication-Results: i={i}; r{i}.com; dkim=pass;".encode())
+    raw_51 = b"\r\n".join(lines) + b"\r\nFrom: a@b.com\r\n\r\nBody\r\n"
+
+    res_51 = analyzer.analyze(raw_51)
+    assert res_51.status == "invalid_chain"
+    assert "exceeds maximum allowed 50 sets" in (res_51.error_or_limitation or "")
+
+
+def test_arc_duplicate_headers_in_instance():
+    """Verify RFC 8617 rejection when duplicate headers exist for the same instance."""
+    resolver = MockDNSResolver()
+    analyzer = ARCAnalyzer(resolver)
+
+    # Two ARC-Seal headers for i=1
+    raw_dup = (
+        b"ARC-Seal: i=1; a=rsa-sha256; cv=none; d=relay.example; s=s1; b=abc;\r\n"
+        b"ARC-Seal: i=1; a=rsa-sha256; cv=none; d=relay.example; s=s1; b=xyz;\r\n"
+        b"ARC-Message-Signature: i=1; a=rsa-sha256; d=relay.example; s=s1; bh=123; b=xyz;\r\n"
+        b"ARC-Authentication-Results: i=1; relay.example; spf=pass;\r\n"
+        b"From: user@example.com\r\n\r\nBody\r\n"
+    )
+    res_dup = analyzer.analyze(raw_dup)
+    assert res_dup.status == "invalid_chain"
+    assert "Duplicate ARC header detected" in (res_dup.error_or_limitation or "")
+
+
+def test_arc_cv_fail_rejection():
+    """Verify rejection when an instance has cv=fail."""
+    resolver = MockDNSResolver()
+    analyzer = ARCAnalyzer(resolver)
+
+    raw_fail_cv = (
+        b"ARC-Seal: i=1; a=rsa-sha256; cv=none; d=r1.com; s=s; b=x;\r\n"
+        b"ARC-Message-Signature: i=1; a=rsa-sha256; d=r1.com; s=s; bh=b; b=x;\r\n"
+        b"ARC-Authentication-Results: i=1; r1.com; dkim=pass;\r\n"
+        b"ARC-Seal: i=2; a=rsa-sha256; cv=fail; d=r2.com; s=s; b=x;\r\n"
+        b"ARC-Message-Signature: i=2; a=rsa-sha256; d=r2.com; s=s; bh=b; b=x;\r\n"
+        b"ARC-Authentication-Results: i=2; r2.com; dkim=pass;\r\n"
+        b"From: a@b.com\r\n\r\nBody\r\n"
+    )
+    res_cv_fail = analyzer.analyze(raw_fail_cv)
+    assert res_cv_fail.status == "invalid_chain"
+    assert "must be cv=pass" in (res_cv_fail.error_or_limitation or "")

@@ -1,17 +1,12 @@
 """
 RFC 9989 Domain-based Message Authentication, Reporting, and Conformance (DMARC) engine.
 
-Evaluates DMARC policy discovery via DNS Tree Walk (RFC 9989 §4.7-4.8),
-relaxed/strict SPF and DKIM identifier alignment, PSD boundary detection (psd=y|n|u),
-non-existent subdomain policies (np=), and policy disposition (none/quarantine/reject).
+Evaluates DMARC policy discovery via authoritative DNS Tree Walk (RFC 9989 §4.10),
+relaxed and strict identifier alignment, Public Suffix Domain boundaries (psd=y|n|u),
+non-existent subdomain policies (np=), test-mode semantics (t=y|n), and policy disposition.
 """
 
 from typing import Dict, List, Optional, Tuple
-
-try:
-    import tldextract
-except ImportError:
-    tldextract = None  # type: ignore
 
 from phishlens.auth.dns_resolver import BaseDNSResolver
 from phishlens.core.models import (
@@ -27,41 +22,21 @@ class DMARCEvaluator:
     Forensic RFC 9989 DMARC evaluator.
 
     Guarantees:
-    - Implements RFC 9989 DNS Tree Walk policy discovery (capped at 8 queries).
-    - Enforces RFC 9989 label truncation (limiting to 7 labels if starting labels >= 8).
+    - Authoritative DNS Tree Walk for organizational domain discovery (RFC 9989 §4.10).
+    - Absolute removal of external Public Suffix List (PSL) dependencies from DMARC evaluation.
+    - Strict enforcement of the 8-query ceiling across the entire discovery path.
+    - RFC 9989 §4.10 label truncation: domains with > 8 labels jump to the rightmost 7 labels.
     - Honors Public Suffix Domain boundary signals (psd=y, psd=n, psd=u).
-    - Supports RFC 9989 non-existent subdomain policy (np=).
+    - Accurately applies non-existent subdomain policy (np=) strictly to subdomains.
+    - Evaluates policy test-mode semantics (t=y), graduating disposition without mutating policy.
     - Reflects the removal of percentage sampling (pct=) in RFC 9989 (100% enforcement).
-    - Retains Public Suffix List (PSL) as an architectural fallback and safety boundary.
-    - Evaluates relaxed and strict identifier alignment across SPF and DKIM.
-    - Distinguishes authentication, alignment, discovered policy, and effective disposition.
     """
 
     MAX_TREE_WALK_QUERIES = 8
-    MAX_INITIAL_LABELS = 7
+    TRUNCATION_TARGET_LABELS = 7
 
     def __init__(self, resolver: BaseDNSResolver):
         self.resolver = resolver
-
-    def get_psl_organizational_domain(self, domain: str) -> str:
-        """
-        Extract organizational domain using Public Suffix List (PSL).
-
-        Serves as a standards-based fallback and safety boundary under RFC 9989 §4.8
-        when no explicit psd= boundary tags exist in the DNS tree.
-        """
-        clean = domain.strip().rstrip(".").lower()
-        if tldextract is not None:
-            ext = tldextract.extract(clean)
-            if ext.domain and ext.suffix:
-                return f"{ext.domain}.{ext.suffix}".lower()
-        parts = clean.split(".")
-        if len(parts) >= 2:
-            return f"{parts[-2]}.{parts[-1]}".lower()
-        return clean
-
-    # Backward compatibility alias
-    get_organizational_domain = get_psl_organizational_domain
 
     def evaluate(
         self,
@@ -77,7 +52,7 @@ class DMARCEvaluator:
             from_address_or_domain: RFC 5322 From address or domain.
             spf_result: Independent SPF evaluation result.
             dkim_results: List of independent DKIM signature results.
-            is_subdomain_nonexistent: Whether the Author Domain returns NXDOMAIN (for np= policy).
+            is_subdomain_nonexistent: Whether the Author Domain returns confirmed NXDOMAIN.
         """
         evidence: List[AuthenticationEvidence] = []
         dkim_results = dkim_results or []
@@ -95,7 +70,7 @@ class DMARCEvaluator:
 
         evidence.append(AuthenticationEvidence("from_domain", from_domain))
 
-        # 2. Locate DMARC record via RFC 9989 DNS Tree Walk
+        # 2. Authoritative RFC 9989 DNS Tree Walk Policy Discovery
         (
             record_text,
             policy_domain,
@@ -105,7 +80,9 @@ class DMARCEvaluator:
             err_msg,
         ) = self._tree_walk_discovery(from_domain)
 
-        evidence.append(AuthenticationEvidence("organizational_domain", org_domain))
+        evidence.append(
+            AuthenticationEvidence("organizational_domain", org_domain or "none_discovered")
+        )
         evidence.append(AuthenticationEvidence("tree_walk_queries_count", str(len(walk_queries))))
 
         if err_status is not None:
@@ -115,18 +92,20 @@ class DMARCEvaluator:
                 relevant_domain=from_domain,
                 from_domain=from_domain,
                 organizational_domain=org_domain,
+                policy_domain=policy_domain,
                 tree_walk_queries=walk_queries,
                 error_or_limitation=err_msg,
                 verification_type="independently_verified",
             )
 
-        if not record_text:
+        if not record_text or not policy_domain or not org_domain:
             return DMARCResult(
                 status="none",
                 evidence=evidence,
                 relevant_domain=from_domain,
                 from_domain=from_domain,
-                organizational_domain=org_domain,
+                organizational_domain=None,
+                policy_domain=None,
                 tree_walk_queries=walk_queries,
                 error_or_limitation=(
                     f"No DMARC record found across RFC 9989 tree walk for '{from_domain}'"
@@ -149,6 +128,7 @@ class DMARCEvaluator:
                 relevant_domain=from_domain,
                 from_domain=from_domain,
                 organizational_domain=org_domain,
+                policy_domain=policy_domain,
                 record=record_text,
                 tree_walk_queries=walk_queries,
                 error_or_limitation="DMARC record missing valid 'v=DMARC1' tag",
@@ -163,16 +143,21 @@ class DMARCEvaluator:
                 relevant_domain=from_domain,
                 from_domain=from_domain,
                 organizational_domain=org_domain,
+                policy_domain=policy_domain,
                 record=record_text,
                 tree_walk_queries=walk_queries,
                 error_or_limitation=f"Invalid or missing mandatory policy 'p={policy}'",
                 verification_type="independently_verified",
             )
 
-        # Subdomain policy (sp) and non-existent subdomain policy (np)
+        # RFC 9989 Tags: sp (subdomain policy), np (non-existent domain policy), psd, t (test mode)
         sub_policy = tags.get("sp", policy).lower()
         np_policy = tags.get("np", sub_policy).lower()
         psd_tag = tags.get("psd", "u").lower()
+
+        # Validate t= tag (RFC 9989 §4.8): only 'y' or 'n'; invalid values ignored
+        t_tag = tags.get("t", "n").lower()
+        is_test_mode = t_tag == "y"
 
         # Percentage tag removal in RFC 9989: 100% enforcement mandated
         if "pct" in tags:
@@ -187,16 +172,17 @@ class DMARCEvaluator:
         aspf = tags.get("aspf", "r").lower()
         adkim = tags.get("adkim", "r").lower()
 
-        # 4. Evaluate SPF alignment
+        # 4. Evaluate SPF alignment against Author Domain and Tree-Walk Organizational Domain
         spf_aligned = False
         if spf_result and spf_result.status == "pass" and spf_result.relevant_domain:
             spf_domain = spf_result.relevant_domain.lower()
             if aspf == "s":
                 spf_aligned = spf_domain == from_domain
             else:
-                spf_aligned = self.get_psl_organizational_domain(spf_domain) == org_domain
+                # Relaxed alignment: must match or be a subdomain of the prevailing org domain
+                spf_aligned = spf_domain == org_domain or spf_domain.endswith("." + org_domain)
 
-        # 5. Evaluate DKIM alignment
+        # 5. Evaluate DKIM alignment against Author Domain and Tree-Walk Organizational Domain
         dkim_aligned = False
         for dkim_res in dkim_results:
             if dkim_res.status == "pass" and dkim_res.relevant_domain:
@@ -205,7 +191,8 @@ class DMARCEvaluator:
                 if adkim == "s":
                     aligned_this_sig = d_domain == from_domain
                 else:
-                    aligned_this_sig = self.get_psl_organizational_domain(d_domain) == org_domain
+                    # Relaxed alignment: must match or be a subdomain of the prevailing org domain
+                    aligned_this_sig = d_domain == org_domain or d_domain.endswith("." + org_domain)
 
                 if aligned_this_sig:
                     dkim_aligned = True
@@ -215,19 +202,39 @@ class DMARCEvaluator:
         if spf_aligned or dkim_aligned:
             overall_status = "pass"
             disposition = "none"
+            published_target_policy = policy
         else:
             overall_status = "fail"
-            # Apply effective policy: np takes precedence for non-existent domains,
-            # sp applies for subdomains, otherwise p
-            if is_subdomain_nonexistent and from_domain != policy_domain:
-                disposition = np_policy
-            elif from_domain != policy_domain:
-                disposition = sub_policy
+            # Apply RFC 9989 precedence:
+            # - If Author Domain is the Organizational Domain itself: p applies (not np)
+            # - If Author Domain is a non-existent subdomain: np applies (fallback to sp, then p)
+            # - If Author Domain is an existing subdomain: sp applies (fallback to p)
+            if from_domain == org_domain:
+                published_target_policy = policy
+            elif is_subdomain_nonexistent:
+                published_target_policy = np_policy if "np" in tags else sub_policy
             else:
-                disposition = policy
+                published_target_policy = sub_policy
+
+            # Apply RFC 9989 t=y test-mode semantics to derive requested disposition
+            if is_test_mode:
+                if published_target_policy == "reject":
+                    disposition = "quarantine"
+                elif published_target_policy == "quarantine":
+                    disposition = "none"
+                else:
+                    disposition = "none"
+                msg = (
+                    f"Published policy '{published_target_policy}' graduated to "
+                    f"disposition '{disposition}' via t=y"
+                )
+                evidence.append(AuthenticationEvidence("test_mode_active", msg))
+            else:
+                disposition = published_target_policy
 
         evidence.append(AuthenticationEvidence("spf_aligned", str(spf_aligned)))
         evidence.append(AuthenticationEvidence("dkim_aligned", str(dkim_aligned)))
+        evidence.append(AuthenticationEvidence("published_policy", published_target_policy))
         evidence.append(AuthenticationEvidence("disposition", disposition))
 
         return DMARCResult(
@@ -236,11 +243,13 @@ class DMARCEvaluator:
             relevant_domain=from_domain,
             from_domain=from_domain,
             organizational_domain=org_domain,
+            policy_domain=policy_domain,
             record=record_text,
             policy=policy,
             subdomain_policy=sub_policy,
             np_policy=np_policy if "np" in tags else None,
             psd_tag=psd_tag if "psd" in tags else None,
+            is_test_mode=is_test_mode,
             tree_walk_queries=walk_queries,
             percentage=100,
             spf_alignment="strict" if aspf == "s" else "relaxed",
@@ -257,41 +266,82 @@ class DMARCEvaluator:
     ) -> Tuple[
         Optional[str],
         Optional[str],
-        str,
+        Optional[str],
         List[str],
         Optional[str],
         Optional[str],
     ]:
         """
-        Execute RFC 9989 DNS Tree Walk policy discovery.
+        Execute RFC 9989 §4.10 DNS Tree Walk policy discovery.
+
+        Starting point:
+        1. Query Author Domain at _dmarc.<author_domain>.
+        2. If no valid DMARC record:
+           - If labels <= 8: climb to immediate parent domain.
+           - If labels > 8: truncate leftmost labels down to 7 labels before continuing upward.
+        3. Total queries across the entire discovery are strictly capped at 8.
 
         Returns:
             (record_text, policy_domain, org_domain, tree_walk_queries, err_status, err_msg)
         """
-        labels = [lbl for lbl in author_domain.split(".") if lbl]
         queries_executed: List[str] = []
-        queries_count = 0
 
-        # Enforce RFC 9989 §4.8 label truncation: if labels >= 8, truncate to 7
-        if len(labels) >= 8:
-            labels = labels[-self.MAX_INITIAL_LABELS :]
+        # Step 1: Initial query at exact Author Domain
+        qname_author = f"_dmarc.{author_domain}"
+        queries_executed.append(qname_author)
 
-        discovered_record: Optional[str] = None
-        policy_domain: Optional[str] = None
-        org_domain: Optional[str] = None
+        recs, obs = self.resolver.resolve_txt(qname_author)
+        if obs.status == "TIMEOUT":
+            return (
+                None,
+                None,
+                None,
+                queries_executed,
+                "temperror",
+                f"DNS query timed out for '{qname_author}'",
+            )
 
-        while len(labels) >= 2 and queries_count < self.MAX_TREE_WALK_QUERIES:
+        dmarc_recs = [r for r in recs if r.strip().lower().startswith("v=dmarc1")]
+        if len(dmarc_recs) > 1:
+            return (
+                None,
+                None,
+                None,
+                queries_executed,
+                "permerror",
+                (
+                    f"Multiple ({len(dmarc_recs)}) DMARC records found at '{qname_author}' "
+                    "(RFC 9989 §4.5)"
+                ),
+            )
+
+        # If Author Domain publishes a valid record, it is both policy_domain and org_domain
+        if len(dmarc_recs) == 1:
+            record_text = dmarc_recs[0].strip()
+            return record_text, author_domain, author_domain, queries_executed, None, None
+
+        # Step 2: No record at Author Domain; prepare labels for upward tree walk
+        labels = [lbl for lbl in author_domain.split(".") if lbl]
+
+        # RFC 9989 §4.10: If domain has > 8 labels, jump to rightmost 7 labels;
+        # if <= 8 labels, climb to immediate parent (remove 1 leftmost label).
+        if len(labels) > 8:
+            labels = labels[-self.TRUNCATION_TARGET_LABELS :]
+        else:
+            labels = labels[1:]
+
+        # Step 3: Upward tree walk loop (must never exceed MAX_TREE_WALK_QUERIES total)
+        while len(labels) >= 2 and len(queries_executed) < self.MAX_TREE_WALK_QUERIES:
             current_domain = ".".join(labels)
             qname = f"_dmarc.{current_domain}"
             queries_executed.append(qname)
-            queries_count += 1
 
             recs, obs = self.resolver.resolve_txt(qname)
             if obs.status == "TIMEOUT":
                 return (
                     None,
                     None,
-                    current_domain,
+                    None,
                     queries_executed,
                     "temperror",
                     f"DNS query timed out for '{qname}'",
@@ -302,7 +352,7 @@ class DMARCEvaluator:
                 return (
                     None,
                     None,
-                    current_domain,
+                    None,
                     queries_executed,
                     "permerror",
                     (
@@ -312,28 +362,23 @@ class DMARCEvaluator:
                 )
 
             if len(dmarc_recs) == 1:
-                rec_text = dmarc_recs[0].strip()
-                tags = self._parse_dmarc_tags(rec_text)
+                record_text = dmarc_recs[0].strip()
+                tags = self._parse_dmarc_tags(record_text)
                 psd_val = tags.get("psd", "u").lower()
 
                 # If psd=y is encountered at an ancestor level, it is a Public Suffix Domain.
-                # A subdomain cannot inherit policy from a PSD. The walk stops.
-                if psd_val == "y" and current_domain != author_domain:
+                # A subdomain cannot inherit policy from a PSD. Stop walk.
+                if psd_val == "y":
                     break
 
-                discovered_record = rec_text
-                policy_domain = current_domain
-                org_domain = current_domain
-                break
+                # Discovered prevailing policy and organizational domain
+                return record_text, current_domain, current_domain, queries_executed, None, None
 
-            # Strip leftmost label to climb to parent domain
+            # Climb to parent
             labels.pop(0)
 
-        # If org_domain was not resolved via tree walk, use PSL fallback
-        if not org_domain:
-            org_domain = self.get_psl_organizational_domain(author_domain)
-
-        return discovered_record, policy_domain, org_domain, queries_executed, None, None
+        # No policy record found across tree walk
+        return None, None, None, queries_executed, None, None
 
     def _parse_dmarc_tags(self, record: str) -> Dict[str, str]:
         """Parse key=value tags from DMARC TXT record."""

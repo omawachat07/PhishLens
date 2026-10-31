@@ -451,11 +451,13 @@ class DMARCResult:
     relevant_domain: Optional[str] = None
     from_domain: Optional[str] = None
     organizational_domain: Optional[str] = None
+    policy_domain: Optional[str] = None
     record: Optional[str] = None
     policy: Optional[str] = None  # 'none', 'quarantine', 'reject'
     subdomain_policy: Optional[str] = None
     np_policy: Optional[str] = None  # RFC 9989 non-existent subdomain policy
     psd_tag: Optional[str] = None  # RFC 9989 public suffix domain flag ('y', 'n', 'u')
+    is_test_mode: bool = False  # RFC 9989 t=y policy test mode flag
     tree_walk_queries: List[str] = field(default_factory=list)
     percentage: int = 100  # Deprecated in RFC 9989; 100% policy enforcement mandated
     spf_alignment: Optional[str] = None  # 'relaxed', 'strict'
