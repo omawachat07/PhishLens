@@ -35,10 +35,38 @@ authentication:
     - "mx.internal.example.com"
     - "border-gw.example.com"
 
-# Impersonation & Lookalike Heuristics
+# Impersonation & Lookalike Heuristics (Milestone M4)
 heuristics:
   levenshtein_distance_threshold: 2
   target_brands_list:
+    - "google"
+    - "microsoft"
+    - "apple"
+    - "amazon"
+    - "paypal"
+    - "chase"
+    - "bankofamerica"
+    - "wellsfargo"
+    - "dhl"
+    - "fedex"
+    - "irs"
+  suspicious_tlds:
+    - ".zip"
+    - ".mov"
+    - ".top"
+    - ".xyz"
+    - ".work"
+    - ".cam"
+
+# URL & Domain Intelligence Configuration (Milestone M4)
+url_intelligence:
+  max_urls_per_message: 150
+  max_url_length: 4096
+  max_hostname_length: 253
+  max_label_length: 63
+  max_subdomain_labels: 5
+  levenshtein_threshold: 2
+  target_brands:
     - "google"
     - "microsoft"
     - "apple"

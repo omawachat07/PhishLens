@@ -74,15 +74,26 @@ Implemented in Milestone M2 as deterministic header investigation rules. Each fi
 | `RULE-IMP-003` | **HIGH** | 45 | **Display Name Spoofing**: Display Name contains an email address or protected VIP executive name while actual sender is a free webmail address. | T1566.002 |
 | `RULE-IMP-004` | **MEDIUM** | 25 | **Suspicious TLD Usage**: Domain registered under high-abuse TLDs (`.zip`, `.top`, `.xyz`, `.cam`, `.work`). | T1583.001 |
 
-### 3.4 URL & Body Rules (`RULE-URL-xxx`)
+### 3.4 URL & Body Rules (`URL-xxx` / `RULE-URL-xxx`)
 
-| Rule ID | Severity | Weight | Description | MITRE Mapping |
+| Rule ID | Severity | Confidence | Description | MITRE Mapping |
 |---|---|---|---|---|
-| `RULE-URL-001` | **HIGH** | 45 | **IP-Host URL**: Hyperlink points directly to a raw numerical IPv4/IPv6 address instead of a domain name. | T1566.002 |
-| `RULE-URL-002` | **HIGH** | 40 | **Anchor Text Domain Mismatch**: Display text says `https://chase.com` but underlying hyperlink `href` points to `http://evil-phish.net`. | T1566.002 |
-| `RULE-URL-003` | **MEDIUM** | 25 | **Open Redirect Parameter**: URL contains common redirect query parameters (`?next=`, `?url=`, `?dest=`, `?redir=`). | T1566.002 |
-| `RULE-URL-004` | **LOW** | 15 | **URL Shortener Used**: Hyperlink utilizes known shortening service (e.g., `bit.ly`, `tinyurl.com`, `t.co`) masking final destination. | T1027 |
-| `RULE-URL-005` | **MEDIUM** | 20 | **Hex/Percent Obfuscated Hostname**: Hostname uses octal, hexadecimal, or excessive percent-encoding tricks to evade gateway filters. | T1027 |
+| `URL-SCHEME-001` | **HIGH** | **HIGH** | **Dangerous Scheme**: Scheme allows active script or resource execution (`javascript:`, `data:`, `file:`, `vbscript:`, `blob:`). | T1059.007 |
+| `URL-SCHEME-002` | **MEDIUM** | **MEDIUM** | **Unsupported/Unusual Scheme**: URL uses an unexpected non-web protocol handler. | T1218 |
+| `URL-CRED-001` | **HIGH** | **HIGH** | **Embedded Credentials**: Plaintext credentials/userinfo found in URL authority section. | T1552 |
+| `URL-PORT-001` | **LOW** | **HIGH** | **Non-Standard Port**: URL connects over alternate non-standard web port. | T1571 |
+| `URL-IP-001` | **HIGH** | **HIGH** | **IP-Host URL**: Hyperlink points directly to an IPv4/IPv6 numerical literal. | T1566.002 |
+| `URL-ENCODING-001` | **MEDIUM** | **MEDIUM** | **Suspicious Percent-Encoding**: Encoded separators (`%2f`, `%5c`, `%40`) used for evasion. | T1027 |
+| `URL-REDIRECT-001` | **LOW** | **MEDIUM** | **Nested URL / Redirect Parameter**: Query parameter contains nested target destination. | T1566.002 |
+| `URL-IDN-001` | **INFO** | **HIGH** | **IDN / Punycode Hostname**: Hostname uses Internationalized Domain Name representation. | T1036.005 |
+| `URL-IDN-002` | **HIGH** | **HIGH** | **Mixed-Script Hostname**: Domain mixes characters across multiple Unicode script families. | T1036.005 |
+| `URL-HOMOGLYPH-001` | **HIGH** | **HIGH** | **Confusable Homoglyphs**: Hostname contains characters visually mimicking Latin letters. | T1036.005 |
+| `URL-STRUCT-001` | **LOW** | **MEDIUM** | **Excessive Subdomain Depth**: Hostname exceeds standard subdomain label count (> 5 labels). | T1566.002 |
+| `URL-TLD-001` | **LOW** | **MEDIUM** | **Suspicious TLD Usage**: Domain registered under high-abuse TLDs (`.zip`, `.mov`, `.top`, `.xyz`). | T1583.001 |
+| `URL-LOOKALIKE-001` | **HIGH** | **HIGH** | **Brand Typosquatting**: Domain has Damerau-Levenshtein distance 1-2 from a protected brand. | T1036.005 |
+| `URL-LOOKALIKE-002` | **HIGH** | **HIGH** | **Deceptive Subdomain**: Watched brand embedded in subdomain under unrelated domain. | T1036.005 |
+| `URL-LOOKALIKE-003` | **CRITICAL** | **HIGH** | **Homoglyph Brand Impersonation**: Visual homoglyphs resolve to a protected brand name. | T1036.005 |
+| `URL-MISMATCH-001` | **HIGH** | **HIGH** | **Anchor Text Domain Mismatch**: Anchor text displays one domain while `href` links to another. | T1566.002 |
 
 ### 3.5 Attachment Rules (`RULE-ATT-xxx`)
 

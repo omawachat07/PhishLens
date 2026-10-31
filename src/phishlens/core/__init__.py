@@ -36,6 +36,15 @@ from phishlens.core.models import (
     SenderIdentityAnalysis,
     SPFResult,
 )
+from phishlens.core.url_models import (
+    DomainIntelligence,
+    ExtractedURL,
+    LookalikeMatch,
+    ParsedURL,
+    URLAnalysisReport,
+    URLFinding,
+    URLIntelligenceConfig,
+)
 
 __all__ = [
     "PhishLensError",
@@ -70,4 +79,11 @@ __all__ = [
     "DMARCResult",
     "ARCResult",
     "AuthenticationReport",
+    "URLIntelligenceConfig",
+    "ExtractedURL",
+    "ParsedURL",
+    "DomainIntelligence",
+    "LookalikeMatch",
+    "URLFinding",
+    "URLAnalysisReport",
 ]

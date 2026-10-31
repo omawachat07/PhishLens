@@ -22,6 +22,8 @@ class SafetyLimits:
     max_total_attachment_bytes: int = 52_428_800  # 50 MB total attachments
     processing_timeout_seconds: int = 30
     trusted_gateways: Tuple[str, ...] = ()  # Configured trusted authserv-ids for Auth-Results
+    max_urls_per_message: int = 150  # Prevent excessive URL processing DoS
+    max_url_length: int = 4096  # Max character length per extracted URL
 
 
 @dataclass

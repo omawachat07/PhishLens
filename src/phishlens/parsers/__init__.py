@@ -7,6 +7,8 @@ from phishlens.parsers.header_parser import HeaderParser
 from phishlens.parsers.hops import IPClassifier, ReceivedHeaderParser, RouteReconstructor
 from phishlens.parsers.identity import SenderIdentityAnalyzer
 from phishlens.parsers.mime_parser import MIMEParser
+from phishlens.parsers.url_extractor import URLExtractor
+from phishlens.parsers.url_parser import SafeURLParser, defang_url, redact_url
 
 __all__ = [
     "EmailParser",
@@ -18,4 +20,8 @@ __all__ = [
     "SenderIdentityAnalyzer",
     "AuthResultsParser",
     "HeaderForensicsAnalyzer",
+    "URLExtractor",
+    "SafeURLParser",
+    "defang_url",
+    "redact_url",
 ]

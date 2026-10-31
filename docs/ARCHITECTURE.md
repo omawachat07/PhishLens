@@ -103,14 +103,15 @@ flowchart TD
   - Sniffs true file type using magic bytes to detect extension spoofing (e.g., Windows PE executable disguised as `.pdf` or `.xlsx`).
   - Scans filenames for double extensions, trailing whitespace, and Right-to-Left Override (RTLO) Unicode codepoints (`U+202E`).
 
-### 2.6 Static URL Inspector (`phishlens.detectors.urls`)
-- **Boundary Responsibility**: Extracts and inspects all hyperlinks.
+### 2.6 Static URL & Domain Intelligence (`phishlens.parsers.url_extractor`, `phishlens.detectors`)
+- **Boundary Responsibility**: Safely extracts, parses, and evaluates embedded URLs and domain candidates without network detonation.
 - **Forensic Logic**:
-  - Dissects URLs from text, HTML anchors, and image tags.
-  - Instantly defangs all URLs (`http://` $\rightarrow$ `hxxp://`, `.` $\rightarrow$ `[.]`).
-  - Identifies raw IP addresses in authority blocks (e.g., `http://192.168.1.1/login`).
-  - Identifies credential embedding, excessive subdomains, open redirect query parameters (`?redirect=`, `?url=`), and known shortener services.
-  - **Zero Detonation**: Absolute prohibition on HTTP/HTTPS requests to discovered targets.
+  - Safe extraction from plain-text and HTML bodies (`html.parser.HTMLParser`) without rendering or loading remote assets.
+  - Distinguishes standard (`http`, `https`), unsupported, and dangerous schemes (`javascript:`, `data:`, `file:`, `vbscript:`).
+  - Preserves exact raw URL strings as immutable evidence while generating separate defanged (`hxxps://...[.]...`) and privacy-redacted (`***:***@host`, `token=[REDACTED]`) display representations.
+  - Domain intelligence: evaluates IP-literal hosts, IDNA/Punycode, mixed-script attacks, confusable homoglyphs, and label structures.
+  - Lookalike detection: Damerau-Levenshtein distance, deceptive subdomain brand embedding, homoglyph brand impersonation, and anchor text vs destination mismatches.
+  - **Zero Detonation & Zero Network**: Strictly prohibits HTTP/HTTPS requests, socket connections, DNS lookups, and redirect following during static analysis.
 
 ### 2.7 Consent-Gated Enrichment Gateway (`phishlens.enrichment`)
 - **Boundary Responsibility**: Manages external threat intelligence feeds.
