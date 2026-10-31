@@ -70,7 +70,7 @@ class AuthResultsParser:
         # Split authserv-id section from result clauses
         first_semi = clean_header.find(";")
         serv_section = clean_header[:first_semi].strip()
-        results_section = clean_header[first_semi + 1:].strip()
+        results_section = clean_header[first_semi + 1 :].strip()
 
         # Extract authserv-id token (first word before optional version)
         authserv_tokens = serv_section.split()
@@ -132,9 +132,7 @@ class AuthResultsParser:
 
         for clause in clauses:
             # Match method=result, e.g., 'spf=pass', 'dkim=fail'
-            method_match = re.match(
-                r"^([a-zA-Z0-9_-]+)\s*=\s*([a-zA-Z0-9_-]+)(.*)$", clause
-            )
+            method_match = re.match(r"^([a-zA-Z0-9_-]+)\s*=\s*([a-zA-Z0-9_-]+)(.*)$", clause)
             if not method_match:
                 continue
 

@@ -88,4 +88,3 @@ def test_file_read_os_error(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPa
         service.ingest_file(dummy_file)
 
     assert "Failed to read email file" in str(exc_info.value)
-

@@ -323,4 +323,3 @@ def test_orphan_continuation_line():
 
     assert len(parsed.warnings) > 0
     assert any("continuation whitespace" in w.message.lower() for w in parsed.warnings)
-

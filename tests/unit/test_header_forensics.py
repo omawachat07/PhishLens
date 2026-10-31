@@ -188,4 +188,3 @@ def test_x_originating_ip_extraction():
     orig_ips = [ip.ip for ip in report.all_ips]
     assert "198.51.100.99" in orig_ips
     assert "10.5.5.5" in orig_ips
-

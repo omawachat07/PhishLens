@@ -74,7 +74,7 @@ class HeaderParser:
         for sep in (b"\r\n\r\n", b"\n\n", b"\r\r"):
             pos = raw_bytes.find(sep)
             if pos != -1:
-                return raw_bytes[:pos], raw_bytes[pos + len(sep):]
+                return raw_bytes[:pos], raw_bytes[pos + len(sep) :]
         # If no delimiter found, entire byte stream is treated as headers
         return raw_bytes, b""
 
@@ -147,7 +147,7 @@ class HeaderParser:
             )
 
         raw_name = logical_line[:colon_pos]
-        raw_val = logical_line[colon_pos + 1:]
+        raw_val = logical_line[colon_pos + 1 :]
 
         # Validate header name token (RFC 5322: printable ASCII except colon and control chars)
         # Check for invalid characters like spaces inside header name
@@ -173,9 +173,7 @@ class HeaderParser:
             is_malformed=False,
         )
 
-    def _decode_rfc2047(
-        self, raw_val: str, warnings: List[ParsingIssue], field_name: str
-    ) -> str:
+    def _decode_rfc2047(self, raw_val: str, warnings: List[ParsingIssue], field_name: str) -> str:
         """
         Safely decode RFC 2047 encoded words (=?charset?b/q?...?=) to Unicode.
         Normalize unfolded whitespace into clean display string.

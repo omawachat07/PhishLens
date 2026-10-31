@@ -11,8 +11,14 @@ from phishlens.core.exceptions import (
 )
 from phishlens.core.ingestion_service import IngestionService
 from phishlens.core.models import (
+    ARCResult,
+    AuthenticationEvidence,
     AuthenticationHeaderAnalysis,
+    AuthenticationReport,
     AuthenticationResultItem,
+    DKIMResult,
+    DMARCResult,
+    DNSObservation,
     HeaderCollection,
     HeaderEvidence,
     HeaderField,
@@ -28,6 +34,7 @@ from phishlens.core.models import (
     RouteAnalysis,
     SafetyLimits,
     SenderIdentityAnalysis,
+    SPFResult,
 )
 
 __all__ = [
@@ -56,4 +63,11 @@ __all__ = [
     "HeaderEvidence",
     "HeaderFinding",
     "HeaderForensicsReport",
+    "AuthenticationEvidence",
+    "DNSObservation",
+    "SPFResult",
+    "DKIMResult",
+    "DMARCResult",
+    "ARCResult",
+    "AuthenticationReport",
 ]

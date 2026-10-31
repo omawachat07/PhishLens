@@ -51,13 +51,13 @@ class EmailParser:
         digest = hashlib.sha256(raw_bytes).hexdigest()
 
         # Parse headers and basic metadata
-        headers, metadata, header_warnings, header_errors = (
-            self.header_parser.parse_header_block(raw_bytes)
+        headers, metadata, header_warnings, header_errors = self.header_parser.parse_header_block(
+            raw_bytes
         )
 
         # Parse MIME structure and attachment parts
-        parts, is_multipart, mime_warnings, mime_errors = (
-            self.mime_parser.parse_mime_tree(raw_bytes)
+        parts, is_multipart, mime_warnings, mime_errors = self.mime_parser.parse_mime_tree(
+            raw_bytes
         )
 
         all_warnings = header_warnings + mime_warnings

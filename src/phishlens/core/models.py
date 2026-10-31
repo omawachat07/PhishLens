@@ -14,18 +14,20 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 @dataclass(frozen=True)
 class SafetyLimits:
     """Configurable defensive resource limits for email parsing."""
-    max_email_size_bytes: int = 26_214_400       # 25 MB
-    max_header_lines: int = 500                 # Prevent endless header DoS
-    max_mime_parts: int = 100                   # Prevent recursive multipart bombs
-    max_attachment_size_bytes: int = 20_971_520 # 20 MB per attachment
-    max_total_attachment_bytes: int = 52_428_800# 50 MB total attachments
+
+    max_email_size_bytes: int = 26_214_400  # 25 MB
+    max_header_lines: int = 500  # Prevent endless header DoS
+    max_mime_parts: int = 100  # Prevent recursive multipart bombs
+    max_attachment_size_bytes: int = 20_971_520  # 20 MB per attachment
+    max_total_attachment_bytes: int = 52_428_800  # 50 MB total attachments
     processing_timeout_seconds: int = 30
-    trusted_gateways: Tuple[str, ...] = ()      # Configured trusted authserv-ids for Auth-Results
+    trusted_gateways: Tuple[str, ...] = ()  # Configured trusted authserv-ids for Auth-Results
 
 
 @dataclass
 class ParsingIssue:
     """Represents a warning or non-fatal anomaly encountered during parsing."""
+
     level: str  # "WARNING" or "ERROR"
     message: str
     field_name: Optional[str] = None
@@ -41,11 +43,12 @@ class HeaderField:
     Preserves exact raw casing, raw bytes representation, decoded display value,
     and ordinal appearance index.
     """
-    name: str              # Normalized header name (e.g., 'From', 'Received')
-    raw_name: str          # Original casing as encountered (e.g., 'FROM', 'received')
-    raw_value: str         # Exact raw string value unfolded
-    display_value: str     # RFC 2047 decoded, clean whitespace
-    index: int             # 0-indexed position in the header section
+
+    name: str  # Normalized header name (e.g., 'From', 'Received')
+    raw_name: str  # Original casing as encountered (e.g., 'FROM', 'received')
+    raw_value: str  # Exact raw string value unfolded
+    display_value: str  # RFC 2047 decoded, clean whitespace
+    index: int  # 0-indexed position in the header section
     is_malformed: bool = False
     error_message: Optional[str] = None
 
@@ -55,6 +58,7 @@ class HeaderCollection:
     """
     An ordered collection of headers preserving duplicates and appearance sequence.
     """
+
     fields: List[HeaderField] = field(default_factory=list)
 
     def add(self, header: HeaderField) -> None:
@@ -116,6 +120,7 @@ class MIMEPart:
 
     Holds decoded bytes safely without execution or shell association.
     """
+
     part_id: int
     content_type: str
     charset: Optional[str] = None
@@ -135,6 +140,7 @@ class MessageMetadata:
     """
     Basic message-level forensic metadata parsed from standard headers.
     """
+
     from_header: Optional[str] = None
     from_raw: Optional[str] = None
     to_headers: List[str] = field(default_factory=list)
@@ -160,6 +166,7 @@ class ParsedEmail:
     Contains original bytes, computed SHA-256, ordered headers,
     standard metadata, and parsed MIME parts.
     """
+
     raw_bytes: bytes
     sha256: str
     size_bytes: int
@@ -175,6 +182,7 @@ class ParsedEmail:
 # Milestone M2: Routing Hops, Host/IP, Identity, and Header Forensics Models
 # =============================================================================
 
+
 @dataclass
 class IPAddressEvidence:
     """
@@ -183,11 +191,12 @@ class IPAddressEvidence:
     Includes standard classification (public, private, loopback, link-local, reserved)
     derived deterministically via Python's ipaddress module.
     """
+
     ip: str
-    version: int                              # 4 or 6
-    classification: str                       # 'public', 'private', 'loopback', etc.
-    header_source: str                        # e.g., 'Received[0]', 'X-Originating-IP'
-    associated_host: Optional[str] = None     # Hostname paired in the header if available
+    version: int  # 4 or 6
+    classification: str  # 'public', 'private', 'loopback', etc.
+    header_source: str  # e.g., 'Received[0]', 'X-Originating-IP'
+    associated_host: Optional[str] = None  # Hostname paired in the header if available
     evidence_position: int = 0
     warnings: List[str] = field(default_factory=list)
 
@@ -197,22 +206,23 @@ class ReceivedHop:
     """
     Forensic record of a single Received header hop in the message transit chain.
     """
-    hop_index_physical: int                   # Physical position (0 = topmost/final)
+
+    hop_index_physical: int  # Physical position (0 = topmost/final)
     hop_index_chronological: Optional[int] = None  # Chronological route (0 = earliest)
     raw_header: str = ""
     from_host: Optional[str] = None
     from_claimed_ip: Optional[str] = None
-    from_tcp_peer_ip: Optional[str] = None    # Verified TCP connecting IP in brackets if present
+    from_tcp_peer_ip: Optional[str] = None  # Verified TCP connecting IP in brackets if present
     by_host: Optional[str] = None
     by_ip: Optional[str] = None
-    with_protocol: Optional[str] = None       # e.g., 'ESMTPS', 'ESMTP'
+    with_protocol: Optional[str] = None  # e.g., 'ESMTPS', 'ESMTP'
     id_identifier: Optional[str] = None
     for_recipient: Optional[str] = None
     timestamp_raw: Optional[str] = None
     timestamp_parsed: Optional[datetime] = None
-    delay_seconds: Optional[float] = None     # Transit delay relative to previous chronological hop
+    delay_seconds: Optional[float] = None  # Transit delay relative to previous chronological hop
     extracted_ips: List[IPAddressEvidence] = field(default_factory=list)
-    is_timestamp_anomaly: bool = False        # Clock skew, negative transit delay, or missing date
+    is_timestamp_anomaly: bool = False  # Clock skew, negative transit delay, or missing date
     parsing_warnings: List[str] = field(default_factory=list)
 
 
@@ -224,6 +234,7 @@ class RouteAnalysis:
     Maintains strict separation between physical appearance order and
     apparent chronological transit sequence.
     """
+
     hops_physical: List[ReceivedHop] = field(default_factory=list)
     hops_chronological: List[ReceivedHop] = field(default_factory=list)
     total_hops: int = 0
@@ -238,6 +249,7 @@ class RouteAnalysis:
 @dataclass
 class IdentityAddress:
     """Structured identity representation of a single email address."""
+
     display_name: Optional[str] = None
     address: str = ""
     domain: str = ""
@@ -250,6 +262,7 @@ class SenderIdentityAnalysis:
     """
     Comparative forensic evaluation of sender identity fields across headers.
     """
+
     from_addresses: List[IdentityAddress] = field(default_factory=list)
     sender_address: Optional[IdentityAddress] = None
     reply_to_addresses: List[IdentityAddress] = field(default_factory=list)
@@ -267,8 +280,9 @@ class SenderIdentityAnalysis:
 @dataclass
 class AuthenticationResultItem:
     """Individual protocol verdict reported inside an Authentication-Results header."""
-    protocol: str                             # 'spf', 'dkim', 'dmarc', 'arc'
-    verdict: str                              # 'pass', 'fail', 'softfail', 'neutral', etc.
+
+    protocol: str  # 'spf', 'dkim', 'dmarc', 'arc'
+    verdict: str  # 'pass', 'fail', 'softfail', 'neutral', etc.
     identity: Optional[str] = None
     properties: Dict[str, str] = field(default_factory=dict)
     reason: Optional[str] = None
@@ -280,6 +294,7 @@ class AuthenticationHeaderAnalysis:
     Analysis of an individual upstream Authentication-Results header,
     including trust assessment against configured gateway allowlists.
     """
+
     header_index: int
     raw_header: str
     authserv_id: Optional[str] = None
@@ -293,6 +308,7 @@ class AuthenticationHeaderAnalysis:
 @dataclass
 class HeaderEvidence:
     """Forensic evidence pointer supporting an observation."""
+
     header_name: str
     header_value: str
     position: Optional[int] = None
@@ -304,10 +320,11 @@ class HeaderFinding:
     """
     Deterministic header investigation observation with explanation and limitations.
     """
-    finding_id: str                           # e.g., 'HDR-ID-001'
-    category: str                             # 'IDENTITY', 'ROUTING', 'AUTHENTICATION', 'ANOMALY'
-    severity: str                             # 'INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'
-    confidence: str                           # 'LOW', 'MEDIUM', 'HIGH'
+
+    finding_id: str  # e.g., 'HDR-ID-001'
+    category: str  # 'IDENTITY', 'ROUTING', 'AUTHENTICATION', 'ANOMALY'
+    severity: str  # 'INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'
+    confidence: str  # 'LOW', 'MEDIUM', 'HIGH'
     title: str
     explanation: str
     limitations: str
@@ -331,6 +348,7 @@ class HeaderForensicsReport:
     Comprehensive header forensics report covering route reconstruction,
     identity analysis, upstream authentication trust, and findings.
     """
+
     route_analysis: RouteAnalysis
     sender_identity: SenderIdentityAnalysis
     auth_headers: List[AuthenticationHeaderAnalysis]
@@ -346,3 +364,145 @@ class HeaderForensicsReport:
         """Serialize report to indented JSON string."""
         return json.dumps(self.to_dict(), indent=indent)
 
+
+# =============================================================================
+# Milestone M3: Email Authentication Models (SPF, DKIM, DMARC, ARC, DNS)
+# =============================================================================
+
+
+@dataclass
+class AuthenticationEvidence:
+    """Forensic evidence pointer supporting an authentication verdict."""
+
+    key: str
+    value: str
+    context: Optional[str] = None
+
+
+@dataclass
+class DNSObservation:
+    """Record of a controlled DNS query executed during authentication."""
+
+    query_name: str
+    query_type: str  # 'TXT', 'A', 'AAAA', 'MX'
+    status: str  # 'SUCCESS', 'NXDOMAIN', 'TIMEOUT', 'ERROR', 'NO_RECORDS'
+    records: List[str] = field(default_factory=list)
+    error_message: Optional[str] = None
+    ttl: Optional[int] = None
+    timestamp: datetime = field(default_factory=datetime.now)
+
+
+@dataclass
+class SPFResult:
+    """
+    Independent RFC 7208 SPF evaluation outcome with full forensic context.
+    """
+
+    # status: 'pass', 'fail', 'softfail', 'neutral', 'none', 'temperror', 'permerror', 'unavailable'
+    status: str
+    evidence: List[AuthenticationEvidence] = field(default_factory=list)
+    method: str = "SPF"
+    timestamp: datetime = field(default_factory=datetime.now)
+    relevant_domain: Optional[str] = None
+    client_ip: Optional[str] = None
+    sender: Optional[str] = None
+    record: Optional[str] = None
+    error_or_limitation: Optional[str] = None
+    verification_type: str = "independently_verified"
+    mechanisms_evaluated: List[str] = field(default_factory=list)
+    dns_lookups_count: int = 0
+    void_lookups_count: int = 0
+
+
+@dataclass
+class DKIMResult:
+    """
+    Independent RFC 6376 DKIM signature verification outcome.
+    """
+
+    status: str  # 'pass', 'fail', 'none', 'temperror', 'permerror'
+    evidence: List[AuthenticationEvidence] = field(default_factory=list)
+    method: str = "DKIM"
+    timestamp: datetime = field(default_factory=datetime.now)
+    relevant_domain: Optional[str] = None
+    selector: Optional[str] = None
+    algorithm: Optional[str] = None
+    canonicalization: Optional[str] = None
+    signed_headers: List[str] = field(default_factory=list)
+    body_hash: Optional[str] = None
+    body_hash_valid: Optional[bool] = None
+    signature_valid: Optional[bool] = None
+    public_key_record: Optional[str] = None
+    raw_signature_header: Optional[str] = None
+    error_or_limitation: Optional[str] = None
+    verification_type: str = "independently_verified"
+
+
+@dataclass
+class DMARCResult:
+    """
+    Independent RFC 7489 DMARC policy and alignment evaluation outcome.
+    """
+
+    status: str  # 'pass', 'fail', 'none', 'temperror', 'permerror'
+    evidence: List[AuthenticationEvidence] = field(default_factory=list)
+    method: str = "DMARC"
+    timestamp: datetime = field(default_factory=datetime.now)
+    relevant_domain: Optional[str] = None
+    from_domain: Optional[str] = None
+    organizational_domain: Optional[str] = None
+    record: Optional[str] = None
+    policy: Optional[str] = None  # 'none', 'quarantine', 'reject'
+    subdomain_policy: Optional[str] = None
+    percentage: int = 100
+    spf_alignment: Optional[str] = None  # 'relaxed', 'strict'
+    spf_aligned: bool = False
+    dkim_alignment: Optional[str] = None  # 'relaxed', 'strict'
+    dkim_aligned: bool = False
+    disposition: str = "none"  # 'none', 'quarantine', 'reject'
+    error_or_limitation: Optional[str] = None
+    verification_type: str = "independently_verified"
+
+
+@dataclass
+class ARCResult:
+    """
+    RFC 8617 Authenticated Received Chain (ARC) verification outcome.
+    """
+
+    status: str  # 'pass', 'fail', 'none', 'unverifiable', 'invalid_chain'
+    evidence: List[AuthenticationEvidence] = field(default_factory=list)
+    method: str = "ARC"
+    timestamp: datetime = field(default_factory=datetime.now)
+    relevant_domain: Optional[str] = None
+    chain_length: int = 0
+    instances_found: List[int] = field(default_factory=list)
+    is_chain_complete: bool = False
+    error_or_limitation: Optional[str] = None
+    verification_type: str = "independently_verified"
+    details: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class AuthenticationReport:
+    """
+    Complete independent authentication report aggregating SPF, DKIM, DMARC,
+    ARC, reported upstream headers, and DNS audit observations.
+    """
+
+    spf: SPFResult
+    dkim_signatures: List[DKIMResult] = field(default_factory=list)
+    dmarc: DMARCResult = field(default_factory=lambda: DMARCResult(status="none"))
+    arc: ARCResult = field(default_factory=lambda: ARCResult(status="none"))
+    reported_auth_headers: List[AuthenticationHeaderAnalysis] = field(default_factory=list)
+    dns_observations: List[DNSObservation] = field(default_factory=list)
+    findings: List[HeaderFinding] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert report to serializable dictionary."""
+        raw_dict = asdict(self)
+        return _serialize_forensic_obj(raw_dict)  # type: ignore[no-any-return]
+
+    def to_json(self, indent: int = 2) -> str:
+        """Serialize report to indented JSON string."""
+        return json.dumps(self.to_dict(), indent=indent)

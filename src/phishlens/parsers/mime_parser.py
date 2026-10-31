@@ -82,9 +82,8 @@ class MIMEParser:
         transfer_encoding = part.get("Content-Transfer-Encoding", "").strip().lower() or None
         is_multipart = part.is_multipart()
 
-        is_attachment = (
-            content_disposition == "attachment"
-            or (filename is not None and len(filename.strip()) > 0)
+        is_attachment = content_disposition == "attachment" or (
+            filename is not None and len(filename.strip()) > 0
         )
 
         raw_payload_bytes = b""
@@ -104,9 +103,7 @@ class MIMEParser:
             except Exception as exc:
                 err_msg = f"Failed to decode MIME payload for part {part_id}: {exc}"
                 part_errors.append(err_msg)
-                warnings.append(
-                    ParsingIssue(level="WARNING", message=err_msg, byte_offset=part_id)
-                )
+                warnings.append(ParsingIssue(level="WARNING", message=err_msg, byte_offset=part_id))
                 raw_payload_bytes = b""
 
             # Compute payload SHA-256

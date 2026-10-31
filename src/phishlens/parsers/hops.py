@@ -152,7 +152,7 @@ class ReceivedHeaderParser:
         semicolon_pos = header_str.rfind(";")
         if semicolon_pos != -1:
             clauses = header_str[:semicolon_pos].strip()
-            timestamp = header_str[semicolon_pos + 1:].strip()
+            timestamp = header_str[semicolon_pos + 1 :].strip()
             return clauses, timestamp if timestamp else None
         return header_str.strip(), None
 
@@ -160,9 +160,7 @@ class ReceivedHeaderParser:
         self, clauses: str
     ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
         """Extract from-host, claimed IP, and TCP peer IP in brackets."""
-        from_match = re.search(
-            r"\bfrom\s+([^\s;]+)(?:\s+\(([^)]*)\))?", clauses, re.IGNORECASE
-        )
+        from_match = re.search(r"\bfrom\s+([^\s;]+)(?:\s+\(([^)]*)\))?", clauses, re.IGNORECASE)
         if not from_match:
             return None, None, None
 
@@ -194,13 +192,9 @@ class ReceivedHeaderParser:
 
         return host_candidate, claimed_ip, tcp_peer_ip
 
-    def _extract_by_clause(
-        self, clauses: str
-    ) -> Tuple[Optional[str], Optional[str]]:
+    def _extract_by_clause(self, clauses: str) -> Tuple[Optional[str], Optional[str]]:
         """Extract by-host and receiving MTA IP."""
-        by_match = re.search(
-            r"\bby\s+([^\s;]+)(?:\s+\(([^)]*)\))?", clauses, re.IGNORECASE
-        )
+        by_match = re.search(r"\bby\s+([^\s;]+)(?:\s+\(([^)]*)\))?", clauses, re.IGNORECASE)
         if not by_match:
             return None, None
 

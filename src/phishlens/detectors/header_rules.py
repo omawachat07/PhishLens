@@ -47,9 +47,7 @@ class HeaderForensicsRulesEngine:
 
         return findings
 
-    def _evaluate_identity_rules(
-        self, identity: SenderIdentityAnalysis
-    ) -> List[HeaderFinding]:
+    def _evaluate_identity_rules(self, identity: SenderIdentityAnalysis) -> List[HeaderFinding]:
         """Evaluate identity domain alignment and address formatting."""
         findings: List[HeaderFinding] = []
 
@@ -209,9 +207,7 @@ class HeaderForensicsRulesEngine:
                     limitations=(
                         "Rarely used legitimately; occasionally seen in legacy groupware."
                     ),
-                    evidence=[
-                        HeaderEvidence("From", a.address) for a in identity.from_addresses
-                    ],
+                    evidence=[HeaderEvidence("From", a.address) for a in identity.from_addresses],
                 )
             )
 
@@ -256,9 +252,7 @@ class HeaderForensicsRulesEngine:
 
         # Missing timestamps in hops
         if route.has_missing_timestamps:
-            missing_hops = [
-                h for h in route.hops_physical if h.timestamp_parsed is None
-            ]
+            missing_hops = [h for h in route.hops_physical if h.timestamp_parsed is None]
             for hop in missing_hops:
                 findings.append(
                     HeaderFinding(

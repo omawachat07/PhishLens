@@ -67,9 +67,7 @@ class SenderIdentityAnalyzer:
             if addr.display_name and "@" in addr.display_name:
                 # Check if display name contains an embedded email address
                 # that differs from addr.address
-                embedded_emails = re.findall(
-                    r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", addr.display_name
-                )
+                embedded_emails = re.findall(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", addr.display_name)
                 for embedded in embedded_emails:
                     if embedded.lower() != addr.address.lower():
                         is_display_name_spoofed = True

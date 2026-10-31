@@ -37,9 +37,7 @@ class HeaderForensicsAnalyzer:
         self.auth_parser = AuthResultsParser(trusted_gateways=self.trusted_gateways)
         self.rules_engine = HeaderForensicsRulesEngine()
 
-    def analyze(
-        self, target: Union[ParsedEmail, HeaderCollection]
-    ) -> HeaderForensicsReport:
+    def analyze(self, target: Union[ParsedEmail, HeaderCollection]) -> HeaderForensicsReport:
         """
         Execute full header forensics analysis on a ParsedEmail or HeaderCollection.
         """

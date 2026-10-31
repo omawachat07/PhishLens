@@ -73,12 +73,19 @@ flowchart TD
   - The earliest visible hop must never be claimed to be the confirmed originating sender.
 
 ### 2.3 Authentication Engine (`phishlens.auth`)
-- **Boundary Responsibility**: Independently verifies SPF, DKIM, DMARC, and ARC protocols.
-- **Forensic Logic**:
-  - Separates **reported** results (upstream `Authentication-Results` headers) from **verified** results (locally evaluated against live or cached DNS).
-  - Performs canonical RFC 7208 SPF evaluation using the envelope sender (`Return-Path` / `MAIL FROM`).
-  - Performs RFC 6376 DKIM verification including signature header parsing, body hash verification, and RSA/Ed25519 public key resolution.
-  - Verifies DMARC policy alignment (RFC 7489) between RFC 5322 `From` and validated SPF/DKIM domains.
+- **Boundary Responsibility**: Independently verifies SPF, DKIM, DMARC, and ARC protocols under strict forensic isolation.
+- **Subsystem Architecture**:
+  - `AuthenticationEngine`: Central coordinator synthesizing all independent verification modules with upstream reported results.
+  - `SPFEvaluator`: RFC 7208 evaluator enforcing strict 10-lookup and 2-void-lookup limits, CIDR matching, and loop prevention. Strictly rejects guessing connecting IPs from untrusted Received headers (`status = "unavailable"` if not explicitly supplied).
+  - `DKIMVerifier`: RFC 6376 cryptographic engine verifying raw message bytes against public keys fetched via controlled DNS. Supports multiple signatures and distinguishes cryptographic integrity from sender benevolence.
+  - `DMARCEvaluator`: RFC 7489 engine executing policy discovery (with PSL-backed organizational domain fallback via `tldextract`), relaxed/strict alignment, and disposition evaluation.
+  - `ARCAnalyzer`: RFC 8617 Authenticated Received Chain analyzer verifying contiguous instance numbering ($i=1\dots N$), triplet completeness (Seal, Sig, AAR), and cryptographic seal validity via `dkimpy`.
+  - `BaseDNSResolver` / `LiveDNSResolver` / `MockDNSResolver`: Controlled, defensive DNS subsystem with query ceilings (circuit breakers), timeouts, TTL-aware caching, and offline testing mocks.
+  - `AuthenticationRulesEngine`: Versioned forensic rule evaluation generating structured `HeaderFinding` records with confidence, severity, and explicit investigative limitations.
+- **Forensic Principle: Upstream Observation vs. Independent Verification**:
+  - Upstream `Authentication-Results` headers represent what an intermediate MTA claimed to observe at transit time.
+  - Independent checks evaluate current cryptographic and DNS evidence directly.
+  - PhishLens maintains strict demarcation between upstream reported claims and locally verified findings.
 
 ### 2.4 Lookalike & Impersonation Engine (`phishlens.detectors.impersonation`)
 - **Boundary Responsibility**: Evaluates domains and display names for deceptive mimicry.
@@ -238,8 +245,10 @@ All detection rules, enrichment feeds, and report renderers implement standard P
 from typing import Protocol, List
 from phishlens.core.models import Finding, ParsedEmail
 
+
 class DetectorPlugin(Protocol):
     """Protocol for pluggable defensive heuristic detectors."""
+
     name: str
     version: str
 
@@ -247,8 +256,10 @@ class DetectorPlugin(Protocol):
         """Execute static rule checks against the parsed email model."""
         ...
 
+
 class EnrichmentProvider(Protocol):
     """Protocol for external threat intelligence providers."""
+
     provider_name: str
 
     def query_ip(self, ip_address: str) -> dict: ...

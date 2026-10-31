@@ -36,9 +36,7 @@ class IngestionService:
         self.safety_limits = safety_limits or self._load_safety_limits(config_path)
         self.parser = EmailParser(limits=self.safety_limits)
 
-    def _load_safety_limits(
-        self, config_path: Optional[Union[str, pathlib.Path]]
-    ) -> SafetyLimits:
+    def _load_safety_limits(self, config_path: Optional[Union[str, pathlib.Path]]) -> SafetyLimits:
         """Load safety limits from YAML configuration or fallback to defaults."""
         if config_path and pathlib.Path(config_path).exists() and yaml is not None:
             try:

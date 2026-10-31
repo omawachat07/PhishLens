@@ -9,6 +9,10 @@ dnspython>=2.6.0
 # License: BSD-3-Clause
 tldextract>=5.1.0
 
+# DKIM & ARC cryptographic signature verification
+# License: BSD-3-Clause
+dkimpy>=1.1.8
+
 # Internationalized Domain Names (IDNA 2008 / Punycode handling)
 # License: BSD-3-Clause
 idna>=3.7
