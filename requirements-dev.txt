@@ -1,0 +1,11 @@
+# PhishLens Development & Testing Dependencies
+-r requirements.txt
+
+# Testing framework
+pytest>=8.2.0
+pytest-cov>=5.0.0
+
+# Linting, formatting and static analysis
+ruff>=0.4.0
+mypy>=1.10.0
+types-PyYAML>=6.0.12

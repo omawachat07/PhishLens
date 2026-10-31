@@ -1,0 +1,22 @@
+# PhishLens Core Runtime Dependencies
+# Evaluated for license compliance, active maintenance, and defensive security.
+
+# DNS query resolution for SPF, DMARC, MX records
+# License: ISC
+dnspython>=2.6.0
+
+# Public Suffix List domain boundary extraction
+# License: BSD-3-Clause
+tldextract>=5.1.0
+
+# Internationalized Domain Names (IDNA 2008 / Punycode handling)
+# License: BSD-3-Clause
+idna>=3.7
+
+# YAML configuration parsing
+# License: MIT
+pyyaml>=6.0.1
+
+# Evidence-linked report templating
+# License: BSD-3-Clause
+jinja2>=3.1.4

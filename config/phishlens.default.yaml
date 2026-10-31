@@ -1,0 +1,73 @@
+# PhishLens Default Defensive Configuration
+# Milestone: M0 Baseline Configuration Template
+
+engine:
+  environment: "development"
+  log_level: "INFO"
+  # Enforce zero telemetry and local-only processing
+  air_gapped_mode: false
+
+# Resource & Safety Boundaries
+safety_limits:
+  max_email_size_bytes: 26214400      # 25 MB max raw email size
+  max_header_lines: 500               # Prevent endless header attacks
+  max_mime_parts: 100                 # Prevent recursive MIME explosion
+  max_attachment_size_bytes: 20971520 # 20 MB max per decoded attachment
+  max_total_attachment_bytes: 52428800# 50 MB total attachments allowed
+  max_archive_depth: 3                # Limit recursive inspection depth
+  processing_timeout_seconds: 30      # Pipeline timeout per message
+
+# Execution Safety Policies
+execution_policy:
+  allow_attachment_execution: false   # HARDCODED INVIOLABLE: attachments are NEVER executed
+  allow_automatic_url_detonation: false# HARDCODED INVIOLABLE: URLs are NEVER visited automatically
+  allow_auto_upload_external: false   # HARDCODED INVIOLABLE: never upload payloads to 3rd parties
+
+# Email Authentication Engine Settings
+authentication:
+  verify_spf: true
+  verify_dkim: true
+  verify_dmarc: true
+  verify_arc: true
+  dns_timeout_seconds: 5.0
+  dns_resolver_ips: []                # Empty uses system default resolvers
+
+# Impersonation & Lookalike Heuristics
+heuristics:
+  levenshtein_distance_threshold: 2
+  target_brands_list:
+    - "google"
+    - "microsoft"
+    - "apple"
+    - "amazon"
+    - "paypal"
+    - "chase"
+    - "bankofamerica"
+    - "wellsfargo"
+    - "dhl"
+    - "fedex"
+    - "irs"
+  suspicious_tlds:
+    - ".zip"
+    - ".mov"
+    - ".top"
+    - ".xyz"
+    - ".work"
+    - ".cam"
+
+# External Reputation Enrichment (Consent-Controlled)
+external_enrichment:
+  enabled: false                      # Default disabled; requires explicit analyst consent
+  virustotal:
+    enabled: false
+    api_key_env_var: "PHISHLENS_VT_API_KEY"
+    query_hashes_only: true           # NEVER send file bodies, query SHA-256 only
+  abuseipdb:
+    enabled: false
+    api_key_env_var: "PHISHLENS_ABUSEIPDB_API_KEY"
+
+# Storage Configuration
+storage:
+  database_path: "phishlens_cases.sqlite3"
+  store_raw_eml: true
+  sanitize_pii_in_reports: false      # Analyst option to scrub PII in exported reports
