@@ -85,3 +85,14 @@ exclude = [".venv", "venv", "build", "dist"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "B", "S"]
 ignore = ["S101"] # assert used in tests
+
+[tool.ruff.lint.per-file-ignores]
+"src/phishlens/ui/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["pandas", "dkim"]
+ignore_missing_imports = true
