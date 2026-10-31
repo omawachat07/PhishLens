@@ -1,0 +1,16 @@
+Received: from internal-relay.victim-corp.com (internal-relay.victim-corp.com [10.0.1.5])
+    by mail.victim-corp.com (Postfix) with ESMTP id 88A9B1
+    for <employee@victim-corp.com>; Sat, 31 Oct 2026 14:00:00 +0000
+From: "Alice Smith" <alice@victim-corp.com>
+To: "Bob Jones" <bob@victim-corp.com>
+Subject: Q4 Project Update Notes
+Date: Sat, 31 Oct 2026 14:00:00 +0000
+Message-ID: <internal.note.7788@victim-corp.com>
+Content-Type: text/plain; charset="utf-8"
+
+Hi Bob,
+
+Attached are the notes from our morning sync. Let's touch base on Monday.
+
+Best,
+Alice
