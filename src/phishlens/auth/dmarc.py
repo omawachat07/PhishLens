@@ -217,52 +217,53 @@ class DMARCEvaluator:
                     dkim_aligned = True
                     break
 
+        # Determine effective policy under RFC 9989 §4.4 / §4.7 precedence:
+        # - Policy domain itself (from_domain == policy_domain): p applies directly.
+        #   sp and np do NOT override p for the policy domain itself.
+        # - Non-existent subdomain: np applies (falling back to sp, then p).
+        # - Existing subdomain: sp applies (falling back to p).
+        if from_domain == policy_domain:
+            effective_target_policy = policy
+        elif is_subdomain_nonexistent:
+            effective_target_policy = np_policy if "np" in tags else sub_policy
+        else:
+            effective_target_policy = sub_policy
+
         # 6. Overall status and policy disposition
         if spf_aligned or dkim_aligned:
             overall_status = "pass"
             disposition = "none"
-            published_target_policy = policy
         else:
             overall_status = "fail"
-            # Apply RFC 9989 precedence:
-            # - If Author Domain is the Organizational Domain itself: p applies (not np)
-            # - If Author Domain is a non-existent subdomain: np applies (fallback to sp, then p)
-            # - If Author Domain is an existing subdomain: sp applies (fallback to p)
-            if from_domain == org_domain:
-                published_target_policy = policy
-            elif is_subdomain_nonexistent:
-                published_target_policy = np_policy if "np" in tags else sub_policy
-            else:
-                published_target_policy = sub_policy
-
             # Apply RFC 9989 §4.7 test-mode semantics to derive requested disposition:
             # - t=y requests a one-level-lower policy for failing messages:
             #     reject -> quarantine
             #     quarantine -> none
             #     none -> none
-            # - t=n or absent t applies the published policy directly.
+            # - t=n or absent t applies the effective published policy directly.
             #
             # Note: PhishLens is analyzing an email message forensically, not operating
-            # as its receiving mail server. We preserve the published policy separately
-            # from the requested disposition.
+            # as its receiving mail server. We preserve the published policy and effective
+            # policy separately from the requested disposition.
             if is_test_mode:
-                if published_target_policy == "reject":
+                if effective_target_policy == "reject":
                     disposition = "quarantine"
-                elif published_target_policy == "quarantine":
+                elif effective_target_policy == "quarantine":
                     disposition = "none"
                 else:
                     disposition = "none"
                 msg = (
-                    f"Published policy '{published_target_policy}' graduated to "
+                    f"Published effective policy '{effective_target_policy}' graduated to "
                     f"disposition '{disposition}' via t=y"
                 )
                 evidence.append(AuthenticationEvidence("test_mode_active", msg))
             else:
-                disposition = published_target_policy
+                disposition = effective_target_policy
 
         evidence.append(AuthenticationEvidence("spf_aligned", str(spf_aligned)))
         evidence.append(AuthenticationEvidence("dkim_aligned", str(dkim_aligned)))
-        evidence.append(AuthenticationEvidence("published_policy", published_target_policy))
+        evidence.append(AuthenticationEvidence("published_policy", policy))
+        evidence.append(AuthenticationEvidence("effective_policy", effective_target_policy))
         evidence.append(AuthenticationEvidence("disposition", disposition))
 
         return DMARCResult(
@@ -275,6 +276,7 @@ class DMARCEvaluator:
             record=record_text,
             policy=policy,
             subdomain_policy=sub_policy,
+            effective_policy=effective_target_policy,
             np_policy=np_policy if "np" in tags else None,
             psd_tag=psd_tag if "psd" in tags else None,
             is_test_mode=is_test_mode,

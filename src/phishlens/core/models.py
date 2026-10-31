@@ -455,6 +455,7 @@ class DMARCResult:
     record: Optional[str] = None
     policy: Optional[str] = None  # 'none', 'quarantine', 'reject'
     subdomain_policy: Optional[str] = None
+    effective_policy: Optional[str] = None  # RFC 9989 effective policy before test-mode
     np_policy: Optional[str] = None  # RFC 9989 non-existent subdomain policy
     psd_tag: Optional[str] = None  # RFC 9989 public suffix domain flag ('y', 'n', 'u')
     is_test_mode: bool = False  # RFC 9989 t=y policy test mode flag

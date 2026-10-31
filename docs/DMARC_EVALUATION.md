@@ -79,6 +79,7 @@ DMARC evaluations produce a `DMARCResult` dataclass:
 - `organizational_domain`: Effective organizational boundary domain.
 - `policy`: Published policy (`none`, `quarantine`, `reject`).
 - `subdomain_policy`: Published `sp` tag if present.
+- `effective_policy`: RFC 9989 effective policy before test-mode graduation (`p`, `sp`, or `np`).
 - `np_policy`: RFC 9989 non-existent subdomain policy if present.
 - `psd_tag`: Discovered `psd` tag (`y`, `n`, `u`).
 - `tree_walk_queries`: Ordered list of all DNS queries executed during discovery.

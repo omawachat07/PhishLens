@@ -410,13 +410,34 @@ def test_dmarc_rfc9989_t_tag_test_mode_semantics():
     assert res_none_inv.is_test_mode is False
 
     # 6. t=y combined with subdomain sp=reject
+    # Author Domain is 'sub.example.com' (a subdomain), Policy Domain is 'example.com'
     res_sp_t = DMARCEvaluator(
         MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none; sp=reject; t=y;"]})
     ).evaluate("user@sub.example.com", None, [])
     assert res_sp_t.status == "fail"
-    assert res_sp_t.subdomain_policy == "reject"
+    assert res_sp_t.from_domain == "sub.example.com"
+    assert res_sp_t.policy_domain == "example.com"
+    assert res_sp_t.policy == "none"  # Published record p= tag
+    assert res_sp_t.subdomain_policy == "reject"  # Published record sp= tag
+    assert res_sp_t.effective_policy == "reject"  # Subdomain selects sp=reject before t=y
     assert res_sp_t.is_test_mode is True
-    assert res_sp_t.disposition == "quarantine"
+    assert res_sp_t.disposition == "quarantine"  # Downgraded exactly one level from reject
+
+    # 7. sp= does NOT override p= for the policy domain itself
+    # Author Domain is 'example.com' (the policy domain itself)
+    res_root_sp = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none; sp=reject; t=y;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_root_sp.status == "fail"
+    assert res_root_sp.from_domain == "example.com"
+    assert res_root_sp.policy_domain == "example.com"
+    assert res_root_sp.policy == "none"
+    assert res_root_sp.subdomain_policy == "reject"
+    assert (
+        res_root_sp.effective_policy == "none"
+    )  # Root domain uses p=none; sp=reject does NOT apply
+    assert res_root_sp.is_test_mode is True
+    assert res_root_sp.disposition == "none"  # p=none remains none under t=y
 
 
 def test_dmarc_rfc9989_np_tag_root_exclusion_and_fallback():
@@ -434,6 +455,7 @@ def test_dmarc_rfc9989_np_tag_root_exclusion_and_fallback():
     # 1. Author Domain IS the Org Domain itself: np does NOT apply even if non-existent flag set
     res_root = evaluator.evaluate("user@example.com", None, [], is_subdomain_nonexistent=True)
     assert res_root.status == "fail"
+    assert res_root.effective_policy == "none"
     assert res_root.disposition == "none"  # Root p=none applies, NOT np=reject
 
     # 2. Existing subdomain uses sp=quarantine
@@ -441,11 +463,13 @@ def test_dmarc_rfc9989_np_tag_root_exclusion_and_fallback():
         "user@active.example.com", None, [], is_subdomain_nonexistent=False
     )
     assert res_exist.status == "fail"
+    assert res_exist.effective_policy == "quarantine"
     assert res_exist.disposition == "quarantine"
 
     # 3. Non-existent subdomain uses np=reject
     res_nx = evaluator.evaluate("user@ghost.example.com", None, [], is_subdomain_nonexistent=True)
     assert res_nx.status == "fail"
+    assert res_nx.effective_policy == "reject"
     assert res_nx.disposition == "reject"
 
     # 4. Non-existent subdomain without np falls back to root p=reject
@@ -453,6 +477,7 @@ def test_dmarc_rfc9989_np_tag_root_exclusion_and_fallback():
         "user@ghost.plain.com", None, [], is_subdomain_nonexistent=True
     )
     assert res_plain_nx.status == "fail"
+    assert res_plain_nx.effective_policy == "reject"
     assert res_plain_nx.disposition == "reject"
 
     # 5. DNS error during tree walk returns temperror, not non-existent domain fallback
