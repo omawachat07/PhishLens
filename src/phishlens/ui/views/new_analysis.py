@@ -7,7 +7,7 @@ from typing import Optional
 import streamlit as st
 
 from phishlens.core.orchestrator import PhishLensEngine
-from phishlens.enrichment.models import ConsentRecord
+from phishlens.enrichment.models import ConsentRecord, ReputationQueryType
 from phishlens.storage.database import InvestigationDatabase
 
 
@@ -61,6 +61,30 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
             ),
         )
 
+    # Granular privacy disclosures & category selection
+    query_types = [
+        ReputationQueryType.HASH,
+        ReputationQueryType.DOMAIN,
+        ReputationQueryType.IP,
+    ]
+    if consent_toggle and not offline_toggle:
+        st.info(
+            "**Data Boundary Disclosure:**\n"
+            "- **Allowed to leave environment:** Cryptographic SHA-256 digests, sanitized hostnames (paths/query parameters strictly stripped), and public connecting IP addresses.\n"
+            "- **NEVER leaves environment:** Raw email bodies, email headers, full URLs with parameters, uncompressed files, or private RFC 1918 IPs."
+        )
+        c_hash = st.checkbox("Query Attachment SHA-256 Hashes", value=True)
+        c_dom = st.checkbox("Query Stripped Hostnames / Domains", value=True)
+        c_ip = st.checkbox("Query Public Connecting IPs", value=True)
+
+        query_types = []
+        if c_hash:
+            query_types.append(ReputationQueryType.HASH)
+        if c_dom:
+            query_types.append(ReputationQueryType.DOMAIN)
+        if c_ip:
+            query_types.append(ReputationQueryType.IP)
+
     analyst_name = st.text_input("Analyst Sign-off Identifier:", value="soc_analyst_1")
 
     if st.button("🚀 Execute Forensic Investigation", type="primary", use_container_width=True):
@@ -72,7 +96,12 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
             "Executing forensic pipeline across headers, authentication, URLs, and attachments..."
         ):
             consent = (
-                ConsentRecord(granted=True, analyst_id=analyst_name)
+                ConsentRecord(
+                    granted=True,
+                    analyst_id=analyst_name,
+                    allowed_providers=["VirusTotal"],
+                    allowed_query_types=query_types,
+                )
                 if (consent_toggle and not offline_toggle)
                 else None
             )

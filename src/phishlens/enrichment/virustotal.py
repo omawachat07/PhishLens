@@ -103,23 +103,33 @@ class VirusTotalProvider(BaseReputationProvider):
 
         except urllib.error.HTTPError as e:
             if e.code == 404:
-                # Observable not present in VT database -> clean / unknown, not an error
+                # HTTP 404 means the observable has no report / is not known to VirusTotal.
+                # This represents an unknown or unanalyzed observable, NOT a clean verdict.
                 return ReputationResult(
                     target=target,
                     query_type=query_type,
                     provider_name=self.provider_name,
+                    status="not_found",
+                    is_known=False,
                     is_malicious=False,
                     malicious_count=0,
                     suspicious_count=0,
                     harmless_count=0,
                     total_engines=0,
-                    raw_details={"status": "not_found"},
+                    reputation_score=None,
+                    error=None,
+                    raw_details={
+                        "status": "not_found",
+                        "message": "No report or scan record known to VirusTotal",
+                    },
                 )
             elif e.code == 429:
                 return ReputationResult(
                     target=target,
                     query_type=query_type,
                     provider_name=self.provider_name,
+                    status="rate_limited",
+                    is_known=False,
                     error="VirusTotal rate limit exceeded (HTTP 429)",
                 )
             elif e.code in (401, 403):
@@ -127,35 +137,49 @@ class VirusTotalProvider(BaseReputationProvider):
                     target=target,
                     query_type=query_type,
                     provider_name=self.provider_name,
-                    error="VirusTotal authentication failed (invalid API key)",
+                    status="auth_failure",
+                    is_known=False,
+                    error=f"VirusTotal authentication/authorization failed (HTTP {e.code})",
                 )
             else:
                 return ReputationResult(
                     target=target,
                     query_type=query_type,
                     provider_name=self.provider_name,
+                    status="error",
+                    is_known=False,
                     error=f"VirusTotal API HTTP error {e.code}: {e.reason}",
                 )
 
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, TimeoutError) as e:
+            err_msg = getattr(e, "reason", str(e))
             return ReputationResult(
                 target=target,
                 query_type=query_type,
                 provider_name=self.provider_name,
-                error=f"Network error contacting VirusTotal: {e.reason}",
+                status="unavailable",
+                is_known=False,
+                error=f"Network error or provider outage contacting VirusTotal: {err_msg}",
             )
         except Exception as e:
             return ReputationResult(
                 target=target,
                 query_type=query_type,
                 provider_name=self.provider_name,
+                status="error",
+                is_known=False,
                 error=f"Error processing VirusTotal response: {e}",
             )
 
     def _parse_vt_response(
         self, data: Dict[str, Any], target: str, query_type: ReputationQueryType
     ) -> ReputationResult:
-        """Extract engine statistics from standard VT v3 response."""
+        """
+        Extract engine statistics from standard VT v3 response.
+
+        Note: Zero detections indicate no vendor signatures detected at time of inquiry;
+        this must not be construed as certification that an observable is harmless.
+        """
         attributes = data.get("data", {}).get("attributes", {})
         stats = attributes.get("last_analysis_stats", {})
 
@@ -172,6 +196,8 @@ class VirusTotalProvider(BaseReputationProvider):
             target=target,
             query_type=query_type,
             provider_name=self.provider_name,
+            status="success",
+            is_known=True,
             is_malicious=is_mal,
             malicious_count=malicious,
             suspicious_count=suspicious,

@@ -27,7 +27,9 @@ class ConsentRecord:
     granted: bool
     analyst_id: str = "analyst"
     timestamp: datetime = field(default_factory=datetime.now)
-    scope: str = "observables_only"  # hashes and domains only, never raw content
+    allowed_providers: Optional[List[str]] = None
+    allowed_query_types: Optional[List[ReputationQueryType]] = None
+    scope: str = "observables_only"  # public hashes, stripped domains, public IPs; never email text
     notes: Optional[str] = None
 
 
@@ -35,11 +37,23 @@ class ConsentRecord:
 class ReputationResult:
     """
     Structured outcome of a reputation query against an external provider.
+
+    Status values:
+    - 'success': Report retrieved with analysis engine counts. Note: 0 detections
+                 indicates lack of current vendor signatures, NOT proof of safety.
+    - 'not_found': Observable has no prior scan report in provider database (e.g. HTTP 404).
+                   This is an unknown/unanalyzed state, NOT a clean verdict.
+    - 'rate_limited': Provider rate limit reached (e.g. HTTP 429).
+    - 'auth_failure': Invalid credentials or authorization error (e.g. HTTP 401/403).
+    - 'unavailable': Network timeout or provider outage.
+    - 'error': Unexpected provider or parsing error.
     """
 
     target: str
     query_type: ReputationQueryType
     provider_name: str
+    status: str = "success"
+    is_known: bool = True
     is_malicious: bool = False
     malicious_count: int = 0
     suspicious_count: int = 0

@@ -40,6 +40,7 @@ class ArchiveEntryInfo:
     detected_type: Optional[str] = None
     path_traversal_suspect: bool = False
     warnings: List[str] = field(default_factory=list)
+    depth: int = 1
 
 
 @dataclass

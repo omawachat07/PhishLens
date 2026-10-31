@@ -228,7 +228,11 @@ class AttachmentAnalyzer:
                 is_archive, is_encrypted_archive, archive_entries, archive_warnings = (
                     self.archive_inspector.inspect_archive(payload)
                 )
-                archive_depth = 1 if is_archive else 0
+                archive_depth = (
+                    max([getattr(e, "depth", 1) for e in archive_entries], default=1)
+                    if is_archive
+                    else 0
+                )
                 archive_entries_count = len(archive_entries)
 
                 if is_encrypted_archive:
@@ -267,8 +271,29 @@ class AttachmentAnalyzer:
                             )
                         )
 
-                # Check archive inner entries for traversal or dangerous extensions
+                # Check archive inner entries for traversal, symlinks, or dangerous extensions
                 for entry in archive_entries:
+                    if entry.is_symlink:
+                        all_findings.append(
+                            AttachmentFinding(
+                                finding_id="ATT-SYMLINK-001",
+                                category="ARCHIVE_SECURITY",
+                                severity="HIGH",
+                                confidence="HIGH",
+                                title="Archive Contains Symbolic Link",
+                                explanation=(
+                                    f"Entry '{entry.filename}' inside archive '{sanitized}' is a "
+                                    "symbolic link. Symbolic links inside archives may attempt to "
+                                    "traverse directory boundaries upon extraction."
+                                ),
+                                limitations=(
+                                    "Static inspection flags symlinks without resolving targets."
+                                ),
+                                attachment_filename=raw_filename,
+                                attachment_sha256=sha256,
+                                evidence=[{"entry_filename": entry.filename}],
+                            )
+                        )
                     if entry.path_traversal_suspect:
                         all_findings.append(
                             AttachmentFinding(

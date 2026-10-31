@@ -16,7 +16,12 @@ To address these risks, PhishLens adheres strictly to the following principles:
    - **URLs**: Query parameters, fragments, userinfo, and port numbers are strictly stripped; only the bare domain or host is queried.
    - **IP Addresses**: Local, private (RFC 1918), loopback (`127.0.0.1`), link-local, and reserved IP ranges are detected locally and **never** queried externally.
 4. **Local In-Memory Caching**: Identical observables queried during an analysis session are served from memory to minimize API consumption and avoid unnecessary network calls.
-5. **Fail-Safe Offline Operation**: If external reputation providers timeout, return rate limits (HTTP 429), or encounter authentication errors, PhishLens logs structured diagnostic notes and completes local analysis without crashing.
+5. **Fail-Safe Offline Operation & Precise Response Semantics**:
+   - **HTTP 404 (`NotFoundError`)**: Signifies an observable is *unknown* or has never been analyzed by the provider. It is explicitly represented as `status="not_found"`, `is_known=False`, and is **never** interpreted as proof that an indicator is clean or safe.
+   - **HTTP 401/403**: Represents authentication or authorization failure (`status="auth_failure"`, `is_known=False`).
+   - **HTTP 429**: Represents provider rate-limiting (`status="rate_limited"`, `is_known=False`).
+   - **Zero Detections (HTTP 200)**: Accurately recorded as `status="success"`, `is_known=True`, with 0 malicious engines out of N scanned. This represents the provider's current scanning coverage, **not** a certificate of unconditional safety.
+   - **Provider Errors Never Lower Risk**: Provider outages, rate limits, or missing entries never subtract from risk scores or convert suspicious indicators into `LIKELY_LEGITIMATE`. All score impacts are non-negative.
 
 ## 2. Architecture & Extensibility
 

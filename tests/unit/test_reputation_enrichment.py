@@ -178,7 +178,7 @@ def test_virustotal_http_success():
 
 
 def test_virustotal_http_404_not_found():
-    """Test that HTTP 404 (observable unknown in VT) is treated cleanly, not as an error."""
+    """Test that HTTP 404 (observable unknown) means not found, NOT proof of clean."""
     vt = VirusTotalProvider(api_key="mock_vt_key")
     http_err = urllib.error.HTTPError(
         url="http://vt", code=404, msg="Not Found", hdrs=MagicMock(), fp=None
@@ -186,9 +186,122 @@ def test_virustotal_http_404_not_found():
 
     with patch("urllib.request.urlopen", side_effect=http_err):
         res = vt.lookup_hash("cleanfilehash123")
+        assert res.status == "not_found"
+        assert res.is_known is False
         assert res.is_malicious is False
         assert res.malicious_count == 0
+        assert res.total_engines == 0
         assert res.error is None
+
+
+def test_virustotal_http_200_zero_detections():
+    """Test that HTTP 200 with 0 detections is a vendor report, not proof of safety."""
+    vt = VirusTotalProvider(api_key="mock_vt_key")
+    fake_response = {
+        "data": {
+            "attributes": {
+                "last_analysis_stats": {
+                    "malicious": 0,
+                    "suspicious": 0,
+                    "harmless": 70,
+                    "undetected": 2,
+                },
+                "reputation": 0.0,
+            }
+        }
+    }
+
+    mock_resp = MagicMock()
+    mock_resp.status = 200
+    mock_resp.read.return_value = json.dumps(fake_response).encode("utf-8")
+    mock_resp.__enter__.return_value = mock_resp
+
+    with patch("urllib.request.urlopen", return_value=mock_resp):
+        res = vt.lookup_domain("benign-domain.com")
+        assert res.status == "success"
+        assert res.is_known is True
+        assert res.is_malicious is False
+        assert res.malicious_count == 0
+        assert res.total_engines == 72
+        assert res.error is None
+
+
+def test_consent_scoping_indicator_and_provider_filtering():
+    """Verify that consent allowed_providers and allowed_query_types are strictly scoped."""
+    prov_vt = MockReputationProvider("VirusTotal")
+    prov_other = MockReputationProvider("OtherThreatIntel")
+    service = EnrichmentService(providers=[prov_vt, prov_other])
+
+    # 1. Scope query types: only HASH allowed
+    consent_hash_only = ConsentRecord(
+        granted=True,
+        allowed_providers=["VirusTotal", "OtherThreatIntel"],
+        allowed_query_types=[ReputationQueryType.HASH],
+    )
+    service.enrich(
+        consent=consent_hash_only,
+        file_hashes=["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+        domains=["suspicious-domain.com"],
+        ip_addresses=["1.1.1.1"],
+    )
+    assert len(prov_vt.query_log) == 1
+    assert prov_vt.query_log[0][1] == ReputationQueryType.HASH
+    assert len(prov_other.query_log) == 1
+    assert prov_other.query_log[0][1] == ReputationQueryType.HASH
+
+    prov_vt.query_log.clear()
+    prov_other.query_log.clear()
+    service.clear_cache()
+
+    # 2. Scope providers: only VirusTotal allowed
+    consent_vt_only = ConsentRecord(
+        granted=True,
+        allowed_providers=["VirusTotal"],
+        allowed_query_types=[ReputationQueryType.HASH, ReputationQueryType.DOMAIN],
+    )
+    service.enrich(
+        consent=consent_vt_only,
+        file_hashes=["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+        domains=["suspicious-domain.com"],
+    )
+    assert len(prov_vt.query_log) == 2
+    assert len(prov_other.query_log) == 0
+
+
+def test_reputation_provider_errors_do_not_reduce_risk_score():
+    """Verify provider errors/404 do not lower existing risk scores or produce false legitimacy."""
+    from phishlens.core.models import HeaderFinding
+    from phishlens.detectors.scoring_engine import DeterministicScoringEngine
+    from phishlens.reporting.finding_model import AssessmentVerdict
+
+    scoring = DeterministicScoringEngine()
+    # Create a mock report with a high-severity header finding
+    hf_finding = HeaderFinding(
+        finding_id="HDR-SPOOF-001",
+        category="HEADER_ANOMALY",
+        severity="HIGH",
+        confidence="HIGH",
+        title="Direct Display From Spoofing",
+        explanation="From header identity mismatch",
+        limitations="Static analysis",
+    )
+    hf_report = MagicMock()
+    hf_report.findings = [hf_finding]
+
+    # 1. Baseline without reputation
+    _, summary_baseline = scoring.synthesize(header_report=hf_report)
+    baseline_score = summary_baseline.risk_score
+
+    # 2. With reputation report containing only errors / 404 / 429
+    prov = MockReputationProvider("VirusTotal")
+    service = EnrichmentService(providers=[prov])
+    consent = ConsentRecord(granted=True)
+    rep_report = service.enrich(consent=consent, domains=["unknown-domain.com"])
+
+    _, summary_with_rep = scoring.synthesize(header_report=hf_report, reputation_report=rep_report)
+    # The score must NOT decrease and verdict must NOT become LIKELY_LEGITIMATE
+    assert summary_with_rep.risk_score >= baseline_score
+    assert summary_with_rep.verdict != AssessmentVerdict.LIKELY_LEGITIMATE
 
 
 def test_virustotal_rate_limit_and_auth_errors():
@@ -209,4 +322,4 @@ def test_virustotal_rate_limit_and_auth_errors():
     )
     with patch("urllib.request.urlopen", side_effect=err_401):
         res = vt.lookup_domain("domain.com")
-        assert res.error and "authentication failed" in res.error.lower()
+        assert res.error and ("authentication" in res.error.lower() or "401" in res.error)

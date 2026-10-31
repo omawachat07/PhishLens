@@ -403,3 +403,69 @@ def test_archive_safety_limits_edges():
     is_arch, is_enc, entries, warnings = inspector.inspect_archive(payload)
     assert any("exceeds limit" in w.lower() for w in entries[0].warnings)
     assert any("total archive uncompressed size exceeds limit" in w.lower() for w in warnings)
+
+
+def test_zip_symlink_detection():
+    """Verify symbolic link entries inside ZIP archives are flagged and never read."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        # Create standard Unix symlink entry
+        zi = zipfile.ZipInfo("link_to_passwd")
+        zi.create_system = 3  # Unix
+        zi.external_attr = 0o120777 << 16  # S_IFLNK | 0777
+        zf.writestr(zi, "/etc/shadow")
+    payload = buf.getvalue()
+
+    inspector = SafeArchiveInspector()
+    is_arch, is_enc, entries, warnings = inspector.inspect_archive(payload)
+    assert is_arch is True
+    assert len(entries) == 1
+    assert entries[0].is_symlink is True
+    assert entries[0].sha256 is None  # Payload bytes never read for symlinks
+    assert any("symbolic link" in w.lower() for w in entries[0].warnings)
+
+
+def test_nested_archive_bounded_recursion_and_cumulative_limits():
+    """Verify nested archives recurse safely and cannot bypass cumulative entry/size bounds."""
+    # 1. Create inner zip with 3 files
+    inner_buf = io.BytesIO()
+    with zipfile.ZipFile(inner_buf, "w") as zf_inner:
+        zf_inner.writestr("inner_calc.exe", b"MZ\x90\x00")
+        zf_inner.writestr("inner_doc.txt", b"Hello from inner")
+        zf_inner.writestr("inner_data.bin", b"Some data")
+    inner_payload = inner_buf.getvalue()
+
+    # 2. Create outer zip containing inner.zip and outer.txt
+    outer_buf = io.BytesIO()
+    with zipfile.ZipFile(outer_buf, "w") as zf_outer:
+        zf_outer.writestr("outer.txt", b"Outer readme")
+        zf_outer.writestr("nested.zip", inner_payload)
+    outer_payload = outer_buf.getvalue()
+
+    # Normal inspection with depth=3 (should find outer + nested entries)
+    inspector_normal = SafeArchiveInspector(ArchiveSafetyLimits(max_archive_depth=3))
+    is_arch, _, entries, _ = inspector_normal.inspect_archive(outer_payload)
+    assert is_arch is True
+    filenames = [e.sanitized_filename for e in entries]
+    assert "outer.txt" in filenames
+    assert "nested.zip" in filenames
+    assert "inner_calc.exe" in filenames
+
+    # Check that depth is tracked
+    calc_entry = next(e for e in entries if e.sanitized_filename == "inner_calc.exe")
+    assert calc_entry.depth == 2
+    assert calc_entry.is_suspicious_extension is True
+
+    # Bounded depth: max depth 1
+    inspector_depth1 = SafeArchiveInspector(ArchiveSafetyLimits(max_archive_depth=1))
+    _, _, entries_d1, warnings_d1 = inspector_depth1.inspect_archive(outer_payload)
+    assert "inner_calc.exe" not in [e.sanitized_filename for e in entries_d1]
+    assert any("max depth" in w.lower() for w in warnings_d1)
+
+    # Cumulative entry limit across nested archives
+    inspector_capped_entries = SafeArchiveInspector(
+        ArchiveSafetyLimits(max_archive_depth=3, max_archive_entries=3)
+    )
+    _, _, entries_capped, warnings_capped = inspector_capped_entries.inspect_archive(outer_payload)
+    assert len(entries_capped) <= 3
+    assert any("exceeds" in w.lower() for w in warnings_capped)

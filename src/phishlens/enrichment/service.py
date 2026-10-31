@@ -37,6 +37,10 @@ class EnrichmentService:
         self.enabled = enabled
         self._cache: Dict[Tuple[str, str], ReputationResult] = {}
 
+    def clear_cache(self) -> None:
+        """Clear local in-memory reputation query cache."""
+        self._cache.clear()
+
     def enrich(
         self,
         consent: Optional[ConsentRecord] = None,
@@ -62,11 +66,22 @@ class EnrichmentService:
         findings: List[ReputationFinding] = []
         provider_statuses: Dict[str, str] = {}
 
-        # Check provider statuses
+        # Check provider statuses and consent authorization
+        allowed_prov_names = [p.lower() for p in (consent.allowed_providers or [])]
         for p in self.providers:
-            provider_statuses[p.provider_name] = "ACTIVE" if p.is_configured else "UNCONFIGURED"
+            if not p.is_configured:
+                provider_statuses[p.provider_name] = "UNCONFIGURED"
+            elif allowed_prov_names and p.provider_name.lower() not in allowed_prov_names:
+                provider_statuses[p.provider_name] = "SKIPPED_NOT_IN_CONSENT_SCOPE"
+            else:
+                provider_statuses[p.provider_name] = "ACTIVE"
 
-        active_providers = [p for p in self.providers if p.is_configured]
+        active_providers = [
+            p
+            for p in self.providers
+            if p.is_configured
+            and (not allowed_prov_names or p.provider_name.lower() in allowed_prov_names)
+        ]
         if not active_providers:
             return ReputationReport(
                 consent_granted=True,
@@ -76,112 +91,123 @@ class EnrichmentService:
                 findings=[],
                 provider_statuses=provider_statuses,
                 summary={
-                    "status": "NO_ACTIVE_PROVIDERS",
-                    "message": "No configured reputation providers available",
+                    "status": "NO_AUTHORIZED_PROVIDERS",
+                    "message": "No configured providers authorized by consent scope",
                 },
             )
 
-        # 1. Enrich File Hashes (Zero file upload)
-        unique_hashes = set(h.strip().lower() for h in (file_hashes or []) if h.strip())
-        for sha in unique_hashes:
-            for prov in active_providers:
-                res = self._query_with_cache(prov, sha, ReputationQueryType.HASH)
-                results.append(res)
-                if res.is_malicious:
-                    findings.append(
-                        ReputationFinding(
-                            finding_id="REP-HASH-001",
-                            category="REPUTATION",
-                            severity="CRITICAL",
-                            confidence="HIGH",
-                            title=f"Attachment Hash Flagged Malicious by {prov.provider_name}",
-                            explanation=(
-                                f"Attachment SHA-256 '{sha[:12]}...' was flagged malicious by "
-                                f"{res.malicious_count}/{res.total_engines} engines on "
-                                f"{prov.provider_name}."
-                            ),
-                            limitations=(
-                                "Vendor detections may lag for newly compiled zero-day payloads."
-                            ),
-                            target=sha,
-                            query_type="hash",
-                            evidence=[
-                                {
-                                    "provider": prov.provider_name,
-                                    "malicious_engines": res.malicious_count,
-                                    "total_engines": res.total_engines,
-                                }
-                            ],
-                        )
-                    )
+        allowed_types = (
+            consent.allowed_query_types
+            if consent.allowed_query_types is not None
+            else [ReputationQueryType.HASH, ReputationQueryType.DOMAIN, ReputationQueryType.IP]
+        )
 
-        # 2. Enrich Domains (Sanitized domain names)
-        unique_domains = self._sanitize_domains(domains or [])
-        for dom in unique_domains:
-            for prov in active_providers:
-                res = self._query_with_cache(prov, dom, ReputationQueryType.DOMAIN)
-                results.append(res)
-                if res.is_malicious:
-                    findings.append(
-                        ReputationFinding(
-                            finding_id="REP-DOM-001",
-                            category="REPUTATION",
-                            severity="HIGH",
-                            confidence="HIGH",
-                            title=f"Domain Flagged Malicious by {prov.provider_name}",
-                            explanation=(
-                                f"Domain '{dom}' was flagged malicious by "
-                                f"{res.malicious_count}/{res.total_engines} engines on "
-                                f"{prov.provider_name}."
-                            ),
-                            limitations="Third-party reputation intelligence at time of inquiry.",
-                            target=dom,
-                            query_type="domain",
-                            evidence=[
-                                {
-                                    "provider": prov.provider_name,
-                                    "malicious_engines": res.malicious_count,
-                                    "total_engines": res.total_engines,
-                                }
-                            ],
+        # 1. Enrich File Hashes (Zero file upload; gated by query_type in consent)
+        if ReputationQueryType.HASH in allowed_types:
+            unique_hashes = set(h.strip().lower() for h in (file_hashes or []) if h.strip())
+            for sha in unique_hashes:
+                for prov in active_providers:
+                    res = self._query_with_cache(prov, sha, ReputationQueryType.HASH)
+                    results.append(res)
+                    if res.is_malicious:
+                        findings.append(
+                            ReputationFinding(
+                                finding_id="REP-HASH-001",
+                                category="REPUTATION",
+                                severity="CRITICAL",
+                                confidence="HIGH",
+                                title=f"Attachment Hash Flagged Malicious by {prov.provider_name}",
+                                explanation=(
+                                    f"Attachment SHA-256 '{sha[:12]}...' was flagged malicious by "
+                                    f"{res.malicious_count}/{res.total_engines} engines on "
+                                    f"{prov.provider_name}."
+                                ),
+                                limitations=(
+                                    "Vendor detections may lag for newly compiled 0-day payloads."
+                                ),
+                                target=sha,
+                                query_type="hash",
+                                evidence=[
+                                    {
+                                        "provider": prov.provider_name,
+                                        "malicious_engines": res.malicious_count,
+                                        "total_engines": res.total_engines,
+                                    }
+                                ],
+                            )
                         )
-                    )
 
-        # 3. Enrich IP Addresses (Public IPs only, filter local/private/reserved)
-        unique_ips = set(ip.strip() for ip in (ip_addresses or []) if ip.strip())
-        for ip in unique_ips:
-            if not self._is_public_ip(ip):
-                # Never send private/loopback/reserved IPs outside
-                continue
-
-            for prov in active_providers:
-                res = self._query_with_cache(prov, ip, ReputationQueryType.IP)
-                results.append(res)
-                if res.is_malicious:
-                    findings.append(
-                        ReputationFinding(
-                            finding_id="REP-IP-001",
-                            category="REPUTATION",
-                            severity="HIGH",
-                            confidence="HIGH",
-                            title=f"IP Address Flagged Malicious by {prov.provider_name}",
-                            explanation=(
-                                f"IP address '{ip}' was flagged malicious by "
-                                f"{res.malicious_count}/{res.total_engines} engines on "
-                                f"{prov.provider_name}."
-                            ),
-                            limitations="IP reputation may reflect shared host or dynamic pool.",
-                            target=ip,
-                            query_type="ip",
-                            evidence=[
-                                {
-                                    "provider": prov.provider_name,
-                                    "malicious_engines": res.malicious_count,
-                                    "total_engines": res.total_engines,
-                                }
-                            ],
+        # 2. Enrich Domains (Sanitized hostnames only; gated by query_type in consent)
+        if ReputationQueryType.DOMAIN in allowed_types:
+            unique_domains = self._sanitize_domains(domains or [])
+            for dom in unique_domains:
+                for prov in active_providers:
+                    res = self._query_with_cache(prov, dom, ReputationQueryType.DOMAIN)
+                    results.append(res)
+                    if res.is_malicious:
+                        findings.append(
+                            ReputationFinding(
+                                finding_id="REP-DOM-001",
+                                category="REPUTATION",
+                                severity="HIGH",
+                                confidence="HIGH",
+                                title=f"Domain Flagged Malicious by {prov.provider_name}",
+                                explanation=(
+                                    f"Domain '{dom}' was flagged malicious by "
+                                    f"{res.malicious_count}/{res.total_engines} engines on "
+                                    f"{prov.provider_name}."
+                                ),
+                                limitations="Third-party reputation intelligence at query time.",
+                                target=dom,
+                                query_type="domain",
+                                evidence=[
+                                    {
+                                        "provider": prov.provider_name,
+                                        "malicious_engines": res.malicious_count,
+                                        "total_engines": res.total_engines,
+                                    }
+                                ],
+                            )
                         )
-                    )
+
+        # 3. Enrich IP Addresses (Public IPs only; gated by query_type in consent)
+        if ReputationQueryType.IP in allowed_types:
+            unique_ips = set(ip.strip() for ip in (ip_addresses or []) if ip.strip())
+            for ip in unique_ips:
+                if not self._is_public_ip(ip):
+                    # Never send private/loopback/reserved IPs outside
+                    continue
+
+                for prov in active_providers:
+                    res = self._query_with_cache(prov, ip, ReputationQueryType.IP)
+                    results.append(res)
+                    if res.is_malicious:
+                        findings.append(
+                            ReputationFinding(
+                                finding_id="REP-IP-001",
+                                category="REPUTATION",
+                                severity="HIGH",
+                                confidence="HIGH",
+                                title=f"IP Address Flagged Malicious by {prov.provider_name}",
+                                explanation=(
+                                    f"IP address '{ip}' was flagged malicious by "
+                                    f"{res.malicious_count}/{res.total_engines} engines on "
+                                    f"{prov.provider_name}."
+                                ),
+                                limitations=(
+                                    "IP reputation may reflect shared or dynamic host pool."
+                                ),
+                                target=ip,
+                                query_type="ip",
+                                evidence=[
+                                    {
+                                        "provider": prov.provider_name,
+                                        "malicious_engines": res.malicious_count,
+                                        "total_engines": res.total_engines,
+                                    }
+                                ],
+                            )
+                        )
 
         summary = {
             "total_queries": len(results),
