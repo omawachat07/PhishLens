@@ -1,0 +1,14 @@
+Received: from relay.cloud-delivery.org (relay.cloud-delivery.org [203.0.113.15])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 5Y8A9C23
+    for <admin@victim-corp.com>; Sat, 31 Oct 2026 12:05:00 +0000
+From: "Microsoft Online Services" <no-reply@microsoft-security-auth.net>
+To: <admin@victim-corp.com>
+Subject: Action Required: Microsoft 365 Password Expiration Alert
+Date: Sat, 31 Oct 2026 12:05:00 +0000
+Message-ID: <mso.98765@cloud-delivery.org>
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<p>Your Microsoft 365 corporate credentials expire in 2 hours.</p>
+<p><a href="https://microsoft-security-auth.net/portal/signin?ctx=prompt">Keep Same Password</a></p>
+</body></html>

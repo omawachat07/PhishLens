@@ -1,0 +1,20 @@
+Received: from relay.alumni-forwarding.example (relay.alumni-forwarding.example [198.51.100.160])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 1B8C9D0E
+    for <employee@victim-corp.com>; Sat, 31 Oct 2026 10:30:00 +0000
+Received: from mail.university.example (mail.university.example [198.51.100.165])
+    by relay.alumni-forwarding.example with ESMTP id 2C9D0E1F
+    for <alumni@alumni-forwarding.example>; Sat, 31 Oct 2026 10:28:00 +0000
+From: "Dean of Engineering" <dean@university.example>
+To: <alumni@alumni-forwarding.example>
+Subject: Annual Faculty Research Symposium Invitation
+Date: Sat, 31 Oct 2026 10:28:00 +0000
+Message-ID: <symposium.2026@university.example>
+Content-Type: text/plain; charset="utf-8"
+
+Dear Alumni,
+
+You are cordially invited to the 2026 Annual Faculty Research Symposium on campus.
+We look forward to sharing our latest aerospace engineering breakthroughs.
+
+Sincerely,
+Office of the Dean

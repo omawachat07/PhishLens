@@ -107,6 +107,7 @@ class InvestigationDatabase:
             report_json = json.dumps(report_dict)
 
             cursor = conn.cursor()
+            cursor.execute("DELETE FROM investigations WHERE case_id = ?", (report.case_id,))
             cursor.execute(
                 """
                 INSERT INTO investigations (

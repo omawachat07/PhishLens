@@ -200,3 +200,60 @@ def test_unrelated_domain_no_match():
     intel_unrelated = engine.analyze("totally-unrelated-blog.org")
     matches = detector.evaluate(intel_unrelated)
     assert len(matches) == 0
+
+
+def test_combosquatting_hyphenated_and_keywords():
+    """Verify combosquatting detection across hyphenated and keyword-affixed domains."""
+    engine = DomainIntelligenceEngine()
+    detector = LookalikeDetector()
+
+    # 1. Hyphenated combosquatting: paypal-security-update.com
+    intel_paypal_sec = engine.analyze("paypal-security-update.com")
+    matches = detector.evaluate(intel_paypal_sec)
+    assert any(
+        m.matched_brand == "paypal"
+        and m.match_type == "combosquatting"
+        and m.is_impersonation_suspect is True
+        for m in matches
+    )
+
+    # 2. Hyphenated combosquatting: apple-support.com
+    intel_apple_supp = engine.analyze("apple-support.com")
+    matches_apple = detector.evaluate(intel_apple_supp)
+    assert any(
+        m.matched_brand == "apple"
+        and m.match_type == "combosquatting"
+        and m.is_impersonation_suspect is True
+        for m in matches_apple
+    )
+
+    # 3. Non-hyphenated keyword suffix: paypalsecure.com
+    intel_paypal_sec2 = engine.analyze("paypalsecure.com")
+    matches_sec2 = detector.evaluate(intel_paypal_sec2)
+    assert any(
+        m.matched_brand == "paypal"
+        and m.match_type == "combosquatting"
+        and m.is_impersonation_suspect is True
+        for m in matches_sec2
+    )
+
+
+def test_benign_subwords_not_falsely_flagged_as_combosquatting():
+    """Ensure natural English words containing brand substrings are NOT falsely flagged."""
+    engine = DomainIntelligenceEngine()
+    detector = LookalikeDetector()
+
+    # pineapple.com contains 'apple' but is a benign fruit word, not combosquatting
+    intel_pineapple = engine.analyze("pineapple.com")
+    matches_pineapple = detector.evaluate(intel_pineapple)
+    assert not any(m.matched_brand == "apple" for m in matches_pineapple)
+
+    # applesauce.com contains 'apple' but 'sauce' is not a security/account keyword
+    intel_applesauce = engine.analyze("applesauce.com")
+    matches_applesauce = detector.evaluate(intel_applesauce)
+    assert not any(m.matched_brand == "apple" for m in matches_applesauce)
+
+    # amazonian.org contains 'amazon'
+    intel_amazonian = engine.analyze("amazonian.org")
+    matches_amazonian = detector.evaluate(intel_amazonian)
+    assert not any(m.matched_brand == "amazon" for m in matches_amazonian)

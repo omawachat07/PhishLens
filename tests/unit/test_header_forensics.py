@@ -188,3 +188,32 @@ def test_x_originating_ip_extraction():
     orig_ips = [ip.ip for ip in report.all_ips]
     assert "198.51.100.99" in orig_ips
     assert "10.5.5.5" in orig_ips
+
+
+def test_sender_domain_brand_impersonation():
+    """Verify sender domain lookalike/combosquatting triggers HDR-BRAND-001."""
+    from phishlens.parsers.header_parser import HeaderParser
+
+    analyzer = HeaderForensicsAnalyzer()
+
+    # 1. Malicious combosquatting sender domain
+    raw_bad = (
+        b"From: PayPal Security <support@paypal-security-update.com>\r\nSubject: Alert\r\n\r\nBody"
+    )
+    headers_bad, _, _, _ = HeaderParser().parse_header_block(raw_bad)
+    report_bad = analyzer.analyze(headers_bad)
+    brand_findings = [f for f in report_bad.findings if f.finding_id == "HDR-BRAND-001"]
+    assert len(brand_findings) == 1
+    assert "paypal" in brand_findings[0].title.lower()
+
+    # 2. Legitimate exact brand domain (paypal.com)
+    raw_good = b"From: PayPal Support <support@paypal.com>\r\nSubject: Receipt\r\n\r\nBody"
+    headers_good, _, _, _ = HeaderParser().parse_header_block(raw_good)
+    report_good = analyzer.analyze(headers_good)
+    assert not any(f.finding_id == "HDR-BRAND-001" for f in report_good.findings)
+
+    # 3. Benign natural word containing brand substring (pineapple.com)
+    raw_pine = b"From: Fruit Co <orders@pineapple.com>\r\nSubject: Invoice\r\n\r\nBody"
+    headers_pine, _, _, _ = HeaderParser().parse_header_block(raw_pine)
+    report_pine = analyzer.analyze(headers_pine)
+    assert not any(f.finding_id == "HDR-BRAND-001" for f in report_pine.findings)

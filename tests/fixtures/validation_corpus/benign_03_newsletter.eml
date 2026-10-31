@@ -1,0 +1,18 @@
+Received: from delivery.tech-digest-media.example (delivery.tech-digest-media.example [198.51.100.120])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 6C3D4E5F
+    for <developer@victim-corp.com>; Sat, 31 Oct 2026 09:30:00 +0000
+From: "Tech Weekly Digest" <news@tech-digest-media.example>
+To: <developer@victim-corp.com>
+Subject: Tech Weekly #412: Security Architecture in 2026
+Date: Sat, 31 Oct 2026 09:30:00 +0000
+Message-ID: <digest.412@tech-digest-media.example>
+List-Unsubscribe: <mailto:unsubscribe@tech-digest-media.example?subject=unsubscribe>, <https://www.tech-digest-media.example/unsub>
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<h1>Tech Weekly #412</h1>
+<p>Welcome to this week's engineering roundup covering modern defensive protocols.</p>
+<p><a href="https://www.tech-digest-media.example/articles/security-architecture-2026">Read Full Article</a></p>
+<hr>
+<p><small>You received this email because you subscribed to Tech Weekly. <a href="https://www.tech-digest-media.example/unsub?user=developer">Unsubscribe here</a>.</small></p>
+</body></html>

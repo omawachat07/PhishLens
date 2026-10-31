@@ -1,0 +1,243 @@
+[
+  {
+    "sample_id": "PHISH-01",
+    "ground_truth": "PHISHING",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 45.0,
+    "confidence": "HIGH",
+    "findings_count": 2,
+    "findings": [
+      "HDR-BRAND-001 (HIGH)",
+      "URL-LOOKALIKE-002 (HIGH)"
+    ],
+    "category": "Credential Phishing"
+  },
+  {
+    "sample_id": "PHISH-02",
+    "ground_truth": "PHISHING",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 45.0,
+    "confidence": "HIGH",
+    "findings_count": 2,
+    "findings": [
+      "HDR-BRAND-001 (HIGH)",
+      "URL-LOOKALIKE-004 (HIGH)"
+    ],
+    "category": "Brand Impersonation"
+  },
+  {
+    "sample_id": "PHISH-03",
+    "ground_truth": "PHISHING",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 45.0,
+    "confidence": "HIGH",
+    "findings_count": 2,
+    "findings": [
+      "HDR-BRAND-001 (HIGH)",
+      "URL-LOOKALIKE-004 (HIGH)"
+    ],
+    "category": "Deceptive URL / Typosquatting"
+  },
+  {
+    "sample_id": "PHISH-04",
+    "ground_truth": "PHISHING",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 50.0,
+    "confidence": "HIGH",
+    "findings_count": 3,
+    "findings": [
+      "HDR-BRAND-002 (HIGH)",
+      "URL-TLD-001 (LOW)",
+      "URL-MISMATCH-001 (HIGH)"
+    ],
+    "category": "Deceptive URL / Anchor Mismatch"
+  },
+  {
+    "sample_id": "PHISH-05",
+    "ground_truth": "PHISHING",
+    "verdict": "INCONCLUSIVE",
+    "risk_score": 20.0,
+    "confidence": "MEDIUM",
+    "findings_count": 2,
+    "findings": [
+      "URL-PORT-001 (LOW)",
+      "URL-IP-001 (MEDIUM)"
+    ],
+    "category": "Malicious URL / IP Literal"
+  },
+  {
+    "sample_id": "PHISH-06",
+    "ground_truth": "PHISHING",
+    "verdict": "LIKELY_PHISHING",
+    "risk_score": 100.0,
+    "confidence": "HIGH",
+    "findings_count": 4,
+    "findings": [
+      "ATT-EXT-002 (HIGH)",
+      "ATT-EXT-001 (HIGH)",
+      "ATT-MIME-001 (CRITICAL)",
+      "ATT-MACRO-001 (HIGH)"
+    ],
+    "category": "Suspicious Attachment"
+  },
+  {
+    "sample_id": "PHISH-07",
+    "ground_truth": "PHISHING",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 40.0,
+    "confidence": "HIGH",
+    "findings_count": 2,
+    "findings": [
+      "ATT-MIME-001 (MEDIUM)",
+      "ATT-MACRO-001 (HIGH)"
+    ],
+    "category": "Active Content Attachment"
+  },
+  {
+    "sample_id": "PHISH-08",
+    "ground_truth": "PHISHING",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 50.0,
+    "confidence": "HIGH",
+    "findings_count": 2,
+    "findings": [
+      "ATT-TRAVERSAL-001 (HIGH)",
+      "ATT-ARCHIVE-002 (HIGH)"
+    ],
+    "category": "Archive Security / Path Traversal"
+  },
+  {
+    "sample_id": "PHISH-09",
+    "ground_truth": "PHISHING",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 40.0,
+    "confidence": "HIGH",
+    "findings_count": 2,
+    "findings": [
+      "HDR-ID-005 (HIGH)",
+      "HDR-ID-007 (HIGH)"
+    ],
+    "category": "Spoofed Sender Identity / BEC"
+  },
+  {
+    "sample_id": "PHISH-10",
+    "ground_truth": "PHISHING",
+    "verdict": "LIKELY_PHISHING",
+    "risk_score": 100.0,
+    "confidence": "HIGH",
+    "findings_count": 6,
+    "findings": [
+      "HDR-BRAND-001 (HIGH)",
+      "HDR-BRAND-002 (HIGH)",
+      "URL-IDN-001 (INFO)",
+      "URL-IDN-002 (HIGH)",
+      "URL-HOMOGLYPH-001 (HIGH)",
+      "URL-LOOKALIKE-003 (CRITICAL)"
+    ],
+    "category": "Homoglyph Brand Impersonation"
+  },
+  {
+    "sample_id": "BENIGN-01",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 0.0,
+    "confidence": "MEDIUM",
+    "findings_count": 0,
+    "findings": [],
+    "category": "Legitimate Internal Communication"
+  },
+  {
+    "sample_id": "BENIGN-02",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 0.0,
+    "confidence": "MEDIUM",
+    "findings_count": 0,
+    "findings": [],
+    "category": "Legitimate Commercial Transaction"
+  },
+  {
+    "sample_id": "BENIGN-03",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 0.0,
+    "confidence": "MEDIUM",
+    "findings_count": 0,
+    "findings": [],
+    "category": "Legitimate Newsletter"
+  },
+  {
+    "sample_id": "BENIGN-04",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 0.0,
+    "confidence": "MEDIUM",
+    "findings_count": 0,
+    "findings": [],
+    "category": "Legitimate Document Attachment"
+  },
+  {
+    "sample_id": "BENIGN-05",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 10.0,
+    "confidence": "MEDIUM",
+    "findings_count": 1,
+    "findings": [
+      "HDR-ID-002 (MEDIUM)"
+    ],
+    "category": "Mailing List Distribution"
+  },
+  {
+    "sample_id": "BENIGN-06",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 10.0,
+    "confidence": "MEDIUM",
+    "findings_count": 1,
+    "findings": [
+      "HDR-ID-002 (MEDIUM)"
+    ],
+    "category": "Legitimate CRM / Helpdesk Notification"
+  },
+  {
+    "sample_id": "BENIGN-07",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 0.0,
+    "confidence": "MEDIUM",
+    "findings_count": 0,
+    "findings": [],
+    "category": "Forwarded Legitimate Email"
+  },
+  {
+    "sample_id": "BENIGN-08",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 0.0,
+    "confidence": "MEDIUM",
+    "findings_count": 0,
+    "findings": [],
+    "category": "Legitimate Multi-Recipient Collaboration"
+  },
+  {
+    "sample_id": "BENIGN-09",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 0.0,
+    "confidence": "MEDIUM",
+    "findings_count": 0,
+    "findings": [],
+    "category": "International Encoded Business Email"
+  },
+  {
+    "sample_id": "BENIGN-10",
+    "ground_truth": "BENIGN",
+    "verdict": "LIKELY_LEGITIMATE",
+    "risk_score": 0.0,
+    "confidence": "MEDIUM",
+    "findings_count": 0,
+    "findings": [],
+    "category": "Clean System Notification"
+  }
+]

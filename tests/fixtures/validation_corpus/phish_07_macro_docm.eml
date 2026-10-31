@@ -1,0 +1,23 @@
+Received: from srv1.po-supply.com (srv1.po-supply.com [198.51.100.55])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 0D3F4H78
+    for <procurement@victim-corp.com>; Sat, 31 Oct 2026 12:30:00 +0000
+From: "Logistics Group" <dispatch@po-supply.com>
+To: <procurement@victim-corp.com>
+Subject: Purchase Order Signed Document - PO-8820
+Date: Sat, 31 Oct 2026 12:30:00 +0000
+Message-ID: <po.4455@po-supply.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="====PHISH7===="
+
+--====PHISH7====
+Content-Type: text/plain; charset="utf-8"
+
+Enable macros when prompted to view digital signature.
+
+--====PHISH7====
+Content-Type: application/vnd.ms-word.document.macroEnabled.12; name="Purchase_Order.docm"
+Content-Disposition: attachment; filename="Purchase_Order.docm"
+Content-Transfer-Encoding: base64
+
+UEsDBBQAAAAAADaEX128/hnLDwAAAA8AAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDxUeXBlcz48L1R5cGVzPlBLAwQUAAAAAAA2hF9doc8ldBIAAAASAAAAEQAAAHdvcmQvZG9jdW1lbnQueG1sPHhtbD5QTyAjOTkxPC94bWw+UEsDBBQAAAAAADaEX10JtULEFwAAABcAAAATAAAAd29yZC92YmFQcm9qZWN0LmJpblZCQV9NQUNST19DT0RFX0VNQkVEREVEUEsBAhQAFAAAAAAANoRfXbz+GcsPAAAADwAAABMAAAAAAAAAAAAAAIABAAAAAFtDb250ZW50X1R5cGVzXS54bWxQSwECFAAUAAAAAAA2hF9doc8ldBIAAAASAAAAEQAAAAAAAAAAAAAAgAFAAAAAd29yZC9kb2N1bWVudC54bWxQSwECFAAUAAAAAAA2hF9dCbVCxBcAAAAXAAAAEwAAAAAAAAAAAAAAgAGBAAAAd29yZC92YmFQcm9qZWN0LmJpblBLBQYAAAAAAwADAMEAAADJAAAAAAA=
+--====PHISH7====--

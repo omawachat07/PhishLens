@@ -4,7 +4,15 @@ PhishLens SOC Web Application (Milestone M9).
 Streamlit-based SOC operations interface for defensive email forensics.
 """
 
+import sys
+from pathlib import Path
+
 import streamlit as st
+
+# Ensure src directory is in sys.path for standalone streamlit execution
+src_dir = Path(__file__).resolve().parent.parent.parent
+if str(src_dir) not in sys.path:
+    sys.path.insert(0, str(src_dir))
 
 from phishlens.core.orchestrator import PhishLensEngine
 from phishlens.storage.database import InvestigationDatabase
@@ -61,16 +69,16 @@ def main() -> None:
         "Platform Diagnostics",
     ]
 
-    current_nav = st.session_state.get("nav", "Dashboard")
-    nav_index = nav_options.index(current_nav) if current_nav in nav_options else 0
+    # Handle programmatic view redirection requested by other views (e.g. analysis complete)
+    if "nav" in st.session_state and st.session_state["nav"] in nav_options:
+        st.session_state["nav_radio"] = st.session_state.pop("nav")
 
     selected_nav = st.sidebar.radio(
         "Navigation",
         options=nav_options,
-        index=nav_index,
+        key="nav_radio",
         label_visibility="collapsed",
     )
-    st.session_state["nav"] = selected_nav
 
     st.sidebar.markdown("---")
     st.sidebar.caption("PhishLens v0.1.0-dev | Project 03 SOC Platform")

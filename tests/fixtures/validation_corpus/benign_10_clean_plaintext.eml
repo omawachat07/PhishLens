@@ -1,0 +1,13 @@
+Received: from server.internal-monitor.victim-corp.com (server.internal-monitor.victim-corp.com [10.0.5.10])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 5F2G3H4I
+    for <sysadmin@victim-corp.com>; Sat, 31 Oct 2026 11:15:00 +0000
+From: "Cron Daemon" <daemon@internal-monitor.victim-corp.com>
+To: <sysadmin@victim-corp.com>
+Subject: Cron <backup@storage-01> /usr/local/bin/nightly-backup.sh completed
+Date: Sat, 31 Oct 2026 11:15:00 +0000
+Message-ID: <cron.backup.1002@internal-monitor.victim-corp.com>
+Content-Type: text/plain; charset="utf-8"
+
+Nightly database backup completed successfully.
+Total volume archived: 142 GB.
+Zero verification errors detected.

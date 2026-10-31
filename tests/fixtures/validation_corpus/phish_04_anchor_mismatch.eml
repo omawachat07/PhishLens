@@ -1,0 +1,14 @@
+Received: from node1.phish-network.org (node1.phish-network.org [198.51.100.99])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 7A6C7E45
+    for <finance@victim-corp.com>; Sat, 31 Oct 2026 12:15:00 +0000
+From: "Chase Online Banking" <alerts@secure-banking-notification.com>
+To: <finance@victim-corp.com>
+Subject: Security Notice: Confirm Your Online Banking Access
+Date: Sat, 31 Oct 2026 12:15:00 +0000
+Message-ID: <chase.44556@phish-network.org>
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<p>Please log in to your account below:</p>
+<p><a href="http://banking-portal-verification.top/auth/login">https://www.chase.com/secure/login</a></p>
+</body></html>

@@ -1,0 +1,14 @@
+Received: from bad.direct-host.org (bad.direct-host.org [198.51.100.88])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 8B5D6F56
+    for <orders@victim-corp.com>; Sat, 31 Oct 2026 12:20:00 +0000
+From: "Accounting Dept" <billing@quick-invoices-online.com>
+To: <orders@victim-corp.com>
+Subject: OVERDUE INVOICE #88219 - Immediate Action Required
+Date: Sat, 31 Oct 2026 12:20:00 +0000
+Message-ID: <inv.77889@direct-host.org>
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<p>Download your invoice copy directly from our file repository:</p>
+<p><a href="http://198.51.100.88:8080/invoices/download?id=88219">Download Statement</a></p>
+</body></html>

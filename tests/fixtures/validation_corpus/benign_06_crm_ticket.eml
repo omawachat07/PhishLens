@@ -1,0 +1,19 @@
+Received: from mailer.desk-support.example (mailer.desk-support.example [198.51.100.150])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 0A7B8C9D
+    for <client@victim-corp.com>; Sat, 31 Oct 2026 10:15:00 +0000
+From: "Enterprise Customer Support" <support@helpdesk.desk-support.example>
+Reply-To: <ticket+99812@tickets.desk-support.example>
+To: <client@victim-corp.com>
+Subject: [Ticket #99812] Your inquiry regarding cloud API quota has been resolved
+Date: Sat, 31 Oct 2026 10:15:00 +0000
+Message-ID: <ticket.reply.99812@desk-support.example>
+Content-Type: text/plain; charset="utf-8"
+
+Hello,
+
+Your support inquiry #99812 has been addressed by our engineering support team.
+Your production API rate limit has been elevated as requested.
+
+If you have additional questions, reply directly to this email to update the ticket.
+
+Support Engineering Team

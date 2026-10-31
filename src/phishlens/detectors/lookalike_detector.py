@@ -153,7 +153,93 @@ class LookalikeDetector:
                         )
                     )
 
-            # 4. Typosquatting / Edit-Distance Lookalike
+            # 4. Combosquatting / Hyphenated & Keyword Brand Impersonation
+            # Pairing a protected brand with keywords (e.g. paypal-security-update, apple-support)
+            combosquatting_detected = False
+            combo_reason = ""
+            combo_keywords = {
+                "security",
+                "secure",
+                "update",
+                "verify",
+                "verification",
+                "support",
+                "login",
+                "signin",
+                "auth",
+                "account",
+                "billing",
+                "service",
+                "portal",
+                "helpdesk",
+                "alert",
+                "notification",
+                "confirm",
+                "recovery",
+                "password",
+                "protect",
+                "id",
+            }
+
+            # 4a. Hyphen-separated combosquatting (e.g. paypal-security-update)
+            if "-" in candidate_domain:
+                domain_parts = candidate_domain.split("-")
+                matched_brand_token = None
+                for part in domain_parts:
+                    if part == brand_lower:
+                        matched_brand_token = part
+                        break
+                    elif (
+                        len(part) >= 3
+                        and damerau_levenshtein_distance(part, brand_lower)
+                        <= self.config.levenshtein_threshold
+                    ):
+                        matched_brand_token = part
+                        break
+
+                if matched_brand_token and candidate_domain != brand_lower:
+                    other_parts = [p for p in domain_parts if p != matched_brand_token]
+                    combosquatting_detected = True
+                    combo_reason = (
+                        f"Domain label '{candidate_domain}' combines protected brand '{brand}' "
+                        f"(token '{matched_brand_token}') with secondary terms "
+                        f"({', '.join(other_parts)}) in a combosquatting pattern."
+                    )
+
+            # 4b. Suffix / Prefix keyword combosquatting (e.g. paypalsecurity, applelogin)
+            if not combosquatting_detected:
+                if candidate_domain.startswith(brand_lower):
+                    remainder = candidate_domain[len(brand_lower) :]
+                    if remainder in combo_keywords:
+                        combosquatting_detected = True
+                        combo_reason = (
+                            f"Domain label '{candidate_domain}' appends sensitive keyword "
+                            f"'{remainder}' to brand '{brand}' in a combosquatting pattern."
+                        )
+                elif candidate_domain.endswith(brand_lower):
+                    prefix = candidate_domain[: -len(brand_lower)]
+                    if prefix in combo_keywords or prefix in {"my", "the", "e"}:
+                        combosquatting_detected = True
+                        combo_reason = (
+                            f"Domain label '{candidate_domain}' prepends sensitive keyword "
+                            f"'{prefix}' to brand '{brand}' in a combosquatting pattern."
+                        )
+
+            if combosquatting_detected:
+                matches.append(
+                    LookalikeMatch(
+                        matched_brand=brand,
+                        target_domain=target_hostname,
+                        candidate_label=candidate_domain,
+                        match_type="combosquatting",
+                        similarity_distance=0,
+                        is_impersonation_suspect=True,
+                        explanation=combo_reason,
+                    )
+                )
+                continue
+
+            # 5. Typosquatting / Edit-Distance Lookalike
             # Compute Damerau-Levenshtein distance against candidate domain label
             dist = damerau_levenshtein_distance(candidate_domain, brand_lower)
             if 0 < dist <= self.config.levenshtein_threshold:

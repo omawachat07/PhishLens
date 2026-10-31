@@ -1,0 +1,16 @@
+Received: from mail.store-payments.example (mail.store-payments.example [198.51.100.111])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 5B2C3D4E
+    for <employee@victim-corp.com>; Sat, 31 Oct 2026 09:15:00 +0000
+From: "Office Supply Store" <receipts@store-payments.example>
+To: <employee@victim-corp.com>
+Subject: Order Receipt #991204 - Thank you for your purchase
+Date: Sat, 31 Oct 2026 09:15:00 +0000
+Message-ID: <order.991204@store-payments.example>
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<h2>Your Order Receipt</h2>
+<p>Thank you for purchasing office stationery. Your order total is $45.20.</p>
+<p>Track your shipment: <a href="https://www.store-payments.example/orders/track?id=991204">Track Order</a></p>
+<p>Questions? Contact us at support@store-payments.example.</p>
+</body></html>

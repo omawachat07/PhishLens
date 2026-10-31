@@ -1,0 +1,23 @@
+Received: from mx.untrusted-files.org (mx.untrusted-files.org [198.51.100.66])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 1E2G3I89
+    for <it-ops@victim-corp.com>; Sat, 31 Oct 2026 12:35:00 +0000
+From: "System Administrator" <admin@untrusted-files.org>
+To: <it-ops@victim-corp.com>
+Subject: Urgent Patch Script - Deployment Required
+Date: Sat, 31 Oct 2026 12:35:00 +0000
+Message-ID: <patch.9912@untrusted-files.org>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="====PHISH8===="
+
+--====PHISH8====
+Content-Type: text/plain; charset="utf-8"
+
+Unzip and review the update script.
+
+--====PHISH8====
+Content-Type: application/zip; name="urgent_patch.zip"
+Content-Disposition: attachment; filename="urgent_patch.zip"
+Content-Transfer-Encoding: base64
+
+UEsDBBQAAAAAADaEX12YYl0VEwAAABMAAAAiAAAALi4vLi4vZXRjL2Nyb24uZC91cGRhdGVfc2NyaXB0LmJhdEBlY2hvIG9mZg0KY2FsYy5leGVQSwECFAAUAAAAAAA2hF9dmGJdFRMAAAATAAAAIgAAAAAAAAAAAAAAgAEAAAAALi4vLi4vZXRjL2Nyb24uZC91cGRhdGVfc2NyaXB0LmJhdFBLBQYAAAAAAQABAFAAAABTAAAAAAA=
+--====PHISH8====--

@@ -1,0 +1,23 @@
+Received: from mail.fake-invoices.com (mail.fake-invoices.com [198.51.100.33])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 9C4E5G67
+    for <ap@victim-corp.com>; Sat, 31 Oct 2026 12:25:00 +0000
+From: "Vendor Billing" <invoicing@fake-invoices.com>
+To: <ap@victim-corp.com>
+Subject: Remittance Advice #44921
+Date: Sat, 31 Oct 2026 12:25:00 +0000
+Message-ID: <rem.123@fake-invoices.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="====PHISH6===="
+
+--====PHISH6====
+Content-Type: text/plain; charset="utf-8"
+
+Please find attached the remittance advice for this morning's transfer.
+
+--====PHISH6====
+Content-Type: application/pdf; name="remittance_advice_2026.pdf.exe"
+Content-Disposition: attachment; filename="remittance_advice_2026.pdf.exe"
+Content-Transfer-Encoding: base64
+
+TVqQAAMAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+--====PHISH6====--

@@ -1,0 +1,202 @@
+[
+  {
+    "sample_id": "PHISH-01",
+    "file": "phish_01_credential.eml",
+    "category": "Credential Phishing",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized real-world PayPal credential harvest lure vector",
+    "description": "Combosquatting sender domain paired with deceptive subdomain link",
+    "sanitization": "All customer and real infrastructure domains sanitized to RFC 2606 / RFC 5737 ranges",
+    "limitations": "Offline evaluation cannot check external VT/reputation feeds without live consent"
+  },
+  {
+    "sample_id": "PHISH-02",
+    "file": "phish_02_brand_m365.eml",
+    "category": "Brand Impersonation",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized Microsoft 365 credential harvesting lure",
+    "description": "Sender and destination use combosquatting microsoft-security-auth.net",
+    "sanitization": "Sanitized to 203.0.113.0/24 TEST-NET-3 IP space",
+    "limitations": "Static pattern analysis"
+  },
+  {
+    "sample_id": "PHISH-03",
+    "file": "phish_03_typosquatting_apple.eml",
+    "category": "Deceptive URL / Typosquatting",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized Apple ID typosquatting phishing vector",
+    "description": "Typosquatting URL app1e-login.net with edit distance 1 to apple",
+    "sanitization": "Domain defanged and documented",
+    "limitations": "Requires lookalike heuristics"
+  },
+  {
+    "sample_id": "PHISH-04",
+    "file": "phish_04_anchor_mismatch.eml",
+    "category": "Deceptive URL / Anchor Mismatch",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized financial phishing template with displayed URL mismatch",
+    "description": "Anchor text shows chase.com but href points to banking-portal-verification.top (.top TLD)",
+    "sanitization": "Sanitized URLs and mock victim addresses",
+    "limitations": "Static HTML parser"
+  },
+  {
+    "sample_id": "PHISH-05",
+    "file": "phish_05_ip_literal_port.eml",
+    "category": "Malicious URL / IP Literal",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized malware delivery email with direct IP and non-standard web port",
+    "description": "URL uses direct public IP 198.51.100.88 on port 8080",
+    "sanitization": "RFC 5737 TEST-NET-2 IP address",
+    "limitations": "Network port static analysis"
+  },
+  {
+    "sample_id": "PHISH-06",
+    "file": "phish_06_double_extension.eml",
+    "category": "Suspicious Attachment",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized invoice masquerade malware vector",
+    "description": "Attachment declares .pdf.exe double extension with PE magic bytes MZ",
+    "sanitization": "Truncated synthetic safe PE header with zero executable code",
+    "limitations": "In-memory static signature matching only"
+  },
+  {
+    "sample_id": "PHISH-07",
+    "file": "phish_07_macro_docm.eml",
+    "category": "Active Content Attachment",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized malicious macro delivery vector",
+    "description": "Docm container embedding vbaProject.bin with enable macros prompt",
+    "sanitization": "Mock synthetic non-executable VBA container bytes",
+    "limitations": "Static OOXML structure inspection"
+  },
+  {
+    "sample_id": "PHISH-08",
+    "file": "phish_08_archive_traversal.eml",
+    "category": "Archive Security / Path Traversal",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized directory breakout archive exploit vector",
+    "description": "ZIP file with ../../ traversal attempt and executable script",
+    "sanitization": "Safe non-destructive calc.exe payload bytes",
+    "limitations": "Static zip entry header parser"
+  },
+  {
+    "sample_id": "PHISH-09",
+    "file": "phish_09_display_spoof_bec.eml",
+    "category": "Spoofed Sender Identity / BEC",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized Business Email Compromise (BEC) executive impersonation",
+    "description": "Display name embeds legitimate corporate address while transmitting from freemail with diverted Reply-To",
+    "sanitization": "Mock names and RFC 5737 IPs",
+    "limitations": "Heuristic header alignment"
+  },
+  {
+    "sample_id": "PHISH-10",
+    "file": "phish_10_homoglyph_url.eml",
+    "category": "Homoglyph Brand Impersonation",
+    "ground_truth": "PHISHING",
+    "provenance": "Sanitized IDN confusable homoglyph cloud share phishing lure",
+    "description": "URL uses Cyrillic small o in google.com embedded subdomain",
+    "sanitization": "Defanged Unicode string",
+    "limitations": "Static Unicode confusable mapping"
+  },
+  {
+    "sample_id": "BENIGN-01",
+    "file": "benign_01_internal_memo.eml",
+    "category": "Legitimate Internal Communication",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized enterprise HR notification",
+    "description": "Standard internal plain-text communication with consistent headers and zero external links",
+    "sanitization": "Internal victim-corp.com domain mapping",
+    "limitations": "Internal RFC 1918 hops"
+  },
+  {
+    "sample_id": "BENIGN-02",
+    "file": "benign_02_transaction_receipt.eml",
+    "category": "Legitimate Commercial Transaction",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized e-commerce receipt template",
+    "description": "Legitimate transaction confirmation with matching domain HTTPS tracking links",
+    "sanitization": "RFC 2606 example domain",
+    "limitations": "No active detonation needed"
+  },
+  {
+    "sample_id": "BENIGN-03",
+    "file": "benign_03_newsletter.eml",
+    "category": "Legitimate Newsletter",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized tech newsletter template with RFC 2369 List-Unsubscribe headers",
+    "description": "Marketing newsletter with standard opt-out controls and legitimate tracking parameters",
+    "sanitization": "Example domain structure",
+    "limitations": "Legitimate redirects and tracking URLs"
+  },
+  {
+    "sample_id": "BENIGN-04",
+    "file": "benign_04_pdf_attachment.eml",
+    "category": "Legitimate Document Attachment",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized legal communication with clean PDF document",
+    "description": "Valid PDF attachment without JavaScript or launch actions",
+    "sanitization": "Synthetic benign PDF structure",
+    "limitations": "Static byte header inspection"
+  },
+  {
+    "sample_id": "BENIGN-05",
+    "file": "benign_05_mailing_list.eml",
+    "category": "Mailing List Distribution",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized open standard working group mailing list message",
+    "description": "Standard list distribution with prepended subject tag and list Reply-To",
+    "sanitization": "RFC 2606 example domain",
+    "limitations": "Mailing lists alter Reply-To and route"
+  },
+  {
+    "sample_id": "BENIGN-06",
+    "file": "benign_06_crm_ticket.eml",
+    "category": "Legitimate CRM / Helpdesk Notification",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized SaaS CRM ticketing workflow email",
+    "description": "Legitimate sub-addressing Reply-To routing into ticketing queue",
+    "sanitization": "Desk-support example domains",
+    "limitations": "Reply-To divergence is intentional in support systems"
+  },
+  {
+    "sample_id": "BENIGN-07",
+    "file": "benign_07_forwarded_message.eml",
+    "category": "Forwarded Legitimate Email",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized university alumni auto-forwarded announcement",
+    "description": "Message forwarded across intermediate relay with multiple Received hops",
+    "sanitization": "University example domain",
+    "limitations": "Intermediate hop breaks SPF without ARC"
+  },
+  {
+    "sample_id": "BENIGN-08",
+    "file": "benign_08_multi_recipient.eml",
+    "category": "Legitimate Multi-Recipient Collaboration",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized agile software engineering project correspondence",
+    "description": "Threaded collaborative message with multiple To/Cc addresses and In-Reply-To references",
+    "sanitization": "RFC 2606 example domain",
+    "limitations": "Multiple recipients are common in normal workflow"
+  },
+  {
+    "sample_id": "BENIGN-09",
+    "file": "benign_09_international_encoding.eml",
+    "category": "International Encoded Business Email",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized multilingual European trade communication",
+    "description": "Email using RFC 2047 encoded words in Subject/From and ISO-8859-1 accented body",
+    "sanitization": "Example international partner domain",
+    "limitations": "Character encoding parser validation"
+  },
+  {
+    "sample_id": "BENIGN-10",
+    "file": "benign_10_clean_plaintext.eml",
+    "category": "Clean System Notification",
+    "ground_truth": "BENIGN",
+    "provenance": "Sanitized system daemon status alert",
+    "description": "Pure plaintext notification with zero URLs, zero attachments, and matching internal domain",
+    "sanitization": "Internal victim-corp.com domain",
+    "limitations": "Internal monitoring script"
+  }
+]

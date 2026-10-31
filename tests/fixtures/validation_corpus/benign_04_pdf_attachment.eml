@@ -1,0 +1,28 @@
+Received: from mail.partner-corp.example (mail.partner-corp.example [198.51.100.130])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 7D4E5F6A
+    for <legal@victim-corp.com>; Sat, 31 Oct 2026 09:45:00 +0000
+From: "Partner Legal Counsel" <counsel@partner-corp.example>
+To: <legal@victim-corp.com>
+Subject: Mutual Non-Disclosure Agreement - Fully Executed Copy
+Date: Sat, 31 Oct 2026 09:45:00 +0000
+Message-ID: <nda.executed.2026@partner-corp.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="====BENIGN4===="
+
+--====BENIGN4====
+Content-Type: text/plain; charset="utf-8"
+
+Hi Team,
+
+Attached is the countersigned NDA for our upcoming joint partnership discussions.
+
+Best,
+Legal Team
+
+--====BENIGN4====
+Content-Type: application/pdf; name="executed_mnda_2026.pdf"
+Content-Disposition: attachment; filename="executed_mnda_2026.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjcKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiA+PgplbmRvYmoKeHJlZgowIDQKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDQgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjE2NAolJUVPRg==
+--====BENIGN4====--

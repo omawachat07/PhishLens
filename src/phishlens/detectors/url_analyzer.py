@@ -461,6 +461,31 @@ class URLAnalyzer:
                             source_location=loc,
                         )
                     )
+                elif lk.match_type == "combosquatting":
+                    findings.append(
+                        URLFinding(
+                            finding_id="URL-LOOKALIKE-004",
+                            category="LOOKALIKE_IMPERSONATION",
+                            severity="HIGH",
+                            confidence="HIGH",
+                            title="Combosquatting Brand Impersonation Domain",
+                            explanation=lk.explanation,
+                            limitations=(
+                                "Brand combined with keywords or hyphens in registrable domain; "
+                                "verify if domain belongs to authorized corporate affiliate."
+                            ),
+                            evidence=[
+                                {
+                                    "brand": lk.matched_brand,
+                                    "candidate_label": lk.candidate_label,
+                                    "target_domain": lk.target_domain,
+                                    "match_type": lk.match_type,
+                                }
+                            ],
+                            defanged_url=defanged,
+                            source_location=loc,
+                        )
+                    )
                 else:
                     findings.append(
                         URLFinding(

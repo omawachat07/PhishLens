@@ -1,0 +1,23 @@
+Received: from list-server.ietf-open.example (list-server.ietf-open.example [198.51.100.140])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 8E5F6A7B
+    for <engineer@victim-corp.com>; Sat, 31 Oct 2026 10:00:00 +0000
+Received: from mail.contributor.example (mail.contributor.example [198.51.100.145])
+    by list-server.ietf-open.example (Mailman) with ESMTP id 9F6A7B8C
+    for <protocols-wg@ietf-open.example>; Sat, 31 Oct 2026 09:58:00 +0000
+From: "Alice Engineer" <alice@contributor.example>
+To: <protocols-wg@ietf-open.example>
+Reply-To: <protocols-wg@ietf-open.example>
+Subject: [Protocols-WG] RFC Draft review comments on Section 4
+Date: Sat, 31 Oct 2026 09:58:00 +0000
+Message-ID: <draft.review.42@contributor.example>
+List-Id: <protocols-wg.ietf-open.example>
+List-Post: <mailto:protocols-wg@ietf-open.example>
+Content-Type: text/plain; charset="utf-8"
+
+Hi WG,
+
+I reviewed the latest draft revisions regarding header serialization.
+The proposed changes in Section 4.2 look solid and address our interop concerns.
+
+Regards,
+Alice

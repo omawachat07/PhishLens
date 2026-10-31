@@ -1,0 +1,22 @@
+Received: from mail.corp-collab.example (mail.corp-collab.example [198.51.100.170])
+    by gateway.victim-corp.com (Postfix) with ESMTP id 3D0E1F2G
+    for <bob@victim-corp.com>; Sat, 31 Oct 2026 10:45:00 +0000
+From: "Project Manager" <pm@corp-collab.example>
+To: <bob@victim-corp.com>, <charlie@victim-corp.com>
+Cc: <lead@corp-collab.example>, <exec@corp-collab.example>
+Subject: Re: Sprint 44 Retrospective Summary and Action Items
+Date: Sat, 31 Oct 2026 10:45:00 +0000
+Message-ID: <collab.sprint44.reply@corp-collab.example>
+In-Reply-To: <collab.sprint44.kickoff@corp-collab.example>
+References: <collab.sprint44.kickoff@corp-collab.example>
+Content-Type: text/plain; charset="utf-8"
+
+Hi Bob and Charlie,
+
+Thanks everyone for contributing to today's retrospective.
+The main action items have been captured in our project backlog.
+
+Let's sync up again on Tuesday.
+
+Regards,
+Project Management Team

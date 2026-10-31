@@ -87,7 +87,8 @@ select = ["E", "F", "W", "I", "N", "B", "S"]
 ignore = ["S101"] # assert used in tests
 
 [tool.ruff.lint.per-file-ignores]
-"src/phishlens/ui/*" = ["E501"]
+"src/phishlens/ui/*" = ["E501", "E402"]
+"tests/fixtures/*" = ["E501", "I001"]
 
 [tool.mypy]
 python_version = "3.11"
