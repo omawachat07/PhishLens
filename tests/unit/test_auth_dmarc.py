@@ -299,58 +299,117 @@ def test_dmarc_rfc9989_tree_walk_label_truncation_exact_boundaries():
 
 
 def test_dmarc_rfc9989_t_tag_test_mode_semantics():
-    """Verify RFC 9989 t=y graduates requested disposition without altering published policy."""
-    # 1. p=reject with t=y -> disposition=quarantine
-    res_reject_t = DMARCEvaluator(
-        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=reject; t=y;"]})
-    ).evaluate("user@example.com", None, [])
-    assert res_reject_t.status == "fail"
-    assert res_reject_t.policy == "reject"  # Published policy preserved
-    assert res_reject_t.is_test_mode is True
-    assert res_reject_t.disposition == "quarantine"  # Effective requested disposition
-
-    # 2. p=quarantine with t=y -> disposition=none
-    res_quar_t = DMARCEvaluator(
-        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=quarantine; t=y;"]})
-    ).evaluate("user@example.com", None, [])
-    assert res_quar_t.status == "fail"
-    assert res_quar_t.policy == "quarantine"
-    assert res_quar_t.is_test_mode is True
-    assert res_quar_t.disposition == "none"
-
-    # 3. p=none with t=y -> disposition=none
-    res_none_t = DMARCEvaluator(
-        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none; t=y;"]})
-    ).evaluate("user@example.com", None, [])
-    assert res_none_t.status == "fail"
-    assert res_none_t.policy == "none"
-    assert res_none_t.disposition == "none"
-
-    # 4. t=n (explicitly inactive) -> p=reject remains reject
-    res_tn = DMARCEvaluator(
-        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=reject; t=n;"]})
-    ).evaluate("user@example.com", None, [])
-    assert res_tn.status == "fail"
-    assert res_tn.is_test_mode is False
-    assert res_tn.disposition == "reject"
-
-    # 5. t absent -> p=reject remains reject
-    res_no_t = DMARCEvaluator(
+    """Verify RFC 9989 §4.7 test-mode (t=) semantics, defaults, and policy graduation."""
+    # 1. Missing t tag defaults to n (no downgrade)
+    res_no_t_reject = DMARCEvaluator(
         MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=reject;"]})
     ).evaluate("user@example.com", None, [])
-    assert res_no_t.status == "fail"
-    assert res_no_t.is_test_mode is False
-    assert res_no_t.disposition == "reject"
+    assert res_no_t_reject.status == "fail"
+    assert res_no_t_reject.is_test_mode is False
+    assert res_no_t_reject.policy == "reject"
+    assert res_no_t_reject.disposition == "reject"
 
-    # 6. invalid t value -> ignored, defaults to active enforcement
-    res_t_inv = DMARCEvaluator(
-        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=reject; t=maybe;"]})
+    res_no_t_quar = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=quarantine;"]})
     ).evaluate("user@example.com", None, [])
-    assert res_t_inv.status == "fail"
-    assert res_t_inv.is_test_mode is False
-    assert res_t_inv.disposition == "reject"
+    assert res_no_t_quar.status == "fail"
+    assert res_no_t_quar.is_test_mode is False
+    assert res_no_t_quar.policy == "quarantine"
+    assert res_no_t_quar.disposition == "quarantine"
 
-    # 7. t=y combined with subdomain sp=reject
+    # 2. Explicit t=n does not downgrade policy
+    res_tn_reject = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=reject; t=n;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_tn_reject.status == "fail"
+    assert res_tn_reject.is_test_mode is False
+    assert res_tn_reject.policy == "reject"
+    assert res_tn_reject.disposition == "reject"
+
+    res_tn_quar = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=quarantine; t=n;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_tn_quar.status == "fail"
+    assert res_tn_quar.is_test_mode is False
+    assert res_tn_quar.policy == "quarantine"
+    assert res_tn_quar.disposition == "quarantine"
+
+    # 3. t=y downgrades reject and quarantine exactly one level
+    # reject -> quarantine
+    res_ty_reject = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=reject; t=y;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_ty_reject.status == "fail"
+    assert res_ty_reject.policy == "reject"  # Published policy preserved
+    assert res_ty_reject.is_test_mode is True
+    assert res_ty_reject.disposition == "quarantine"  # Downgraded exactly one level
+
+    # quarantine -> none
+    res_ty_quar = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=quarantine; t=y;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_ty_quar.status == "fail"
+    assert res_ty_quar.policy == "quarantine"  # Published policy preserved
+    assert res_ty_quar.is_test_mode is True
+    assert res_ty_quar.disposition == "none"  # Downgraded exactly one level
+
+    # 4. Invalid values (t=invalid, t=testing) do not activate test mode or downgrade
+    for invalid_val in ("invalid", "testing", "maybe", "1"):
+        res_inv = DMARCEvaluator(
+            MockDNSResolver(
+                {("_dmarc.example.com", "TXT"): [f"v=DMARC1; p=reject; t={invalid_val};"]}
+            )
+        ).evaluate("user@example.com", None, [])
+        assert res_inv.status == "fail"
+        assert res_inv.is_test_mode is False
+        assert res_inv.policy == "reject"
+        assert res_inv.disposition == "reject"
+        assert any(e.key == "invalid_t_tag" for e in res_inv.evidence)
+
+        res_inv_q = DMARCEvaluator(
+            MockDNSResolver(
+                {("_dmarc.example.com", "TXT"): [f"v=DMARC1; p=quarantine; t={invalid_val};"]}
+            )
+        ).evaluate("user@example.com", None, [])
+        assert res_inv_q.status == "fail"
+        assert res_inv_q.is_test_mode is False
+        assert res_inv_q.policy == "quarantine"
+        assert res_inv_q.disposition == "quarantine"
+
+    # 5. p=none remains none regardless of t
+    # p=none without t
+    res_none_not = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_none_not.policy == "none"
+    assert res_none_not.disposition == "none"
+    assert res_none_not.is_test_mode is False
+
+    # p=none with t=n
+    res_none_tn = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none; t=n;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_none_tn.policy == "none"
+    assert res_none_tn.disposition == "none"
+    assert res_none_tn.is_test_mode is False
+
+    # p=none with t=y
+    res_none_ty = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none; t=y;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_none_ty.policy == "none"
+    assert res_none_ty.disposition == "none"
+    assert res_none_ty.is_test_mode is True
+
+    # p=none with t=invalid
+    res_none_inv = DMARCEvaluator(
+        MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none; t=invalid;"]})
+    ).evaluate("user@example.com", None, [])
+    assert res_none_inv.policy == "none"
+    assert res_none_inv.disposition == "none"
+    assert res_none_inv.is_test_mode is False
+
+    # 6. t=y combined with subdomain sp=reject
     res_sp_t = DMARCEvaluator(
         MockDNSResolver({("_dmarc.example.com", "TXT"): ["v=DMARC1; p=none; sp=reject; t=y;"]})
     ).evaluate("user@sub.example.com", None, [])

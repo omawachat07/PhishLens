@@ -28,7 +28,8 @@ class DMARCEvaluator:
     - RFC 9989 §4.10 label truncation: domains with > 8 labels jump to the rightmost 7 labels.
     - Honors Public Suffix Domain boundary signals (psd=y, psd=n, psd=u).
     - Accurately applies non-existent subdomain policy (np=) strictly to subdomains.
-    - Evaluates policy test-mode semantics (t=y), graduating disposition without mutating policy.
+    - Evaluates policy test-mode semantics (RFC 9989 §4.7 t=y), graduating requested disposition
+      without mutating published policy.
     - Reflects the removal of percentage sampling (pct=) in RFC 9989 (100% enforcement).
     """
 
@@ -155,9 +156,27 @@ class DMARCEvaluator:
         np_policy = tags.get("np", sub_policy).lower()
         psd_tag = tags.get("psd", "u").lower()
 
-        # Validate t= tag (RFC 9989 §4.8): only 'y' or 'n'; invalid values ignored
-        t_tag = tags.get("t", "n").lower()
-        is_test_mode = t_tag == "y"
+        # Validate t= tag (RFC 9989 §4.7):
+        # Default value is 'n'. Valid values are 'y' and 'n'.
+        # Invalid or malformed values default to 'n' and must not activate test mode.
+        raw_t = tags.get("t")
+        if raw_t is not None:
+            clean_t = raw_t.strip().lower()
+            if clean_t in ("y", "n"):
+                t_val = clean_t
+            else:
+                t_val = "n"
+                evidence.append(
+                    AuthenticationEvidence(
+                        "invalid_t_tag",
+                        raw_t,
+                        context="Invalid t= tag value ignored; defaulting to 'n' per RFC 9989 §4.7",
+                    )
+                )
+        else:
+            t_val = "n"
+
+        is_test_mode = t_val == "y"
 
         # Percentage tag removal in RFC 9989: 100% enforcement mandated
         if "pct" in tags:
@@ -216,7 +235,16 @@ class DMARCEvaluator:
             else:
                 published_target_policy = sub_policy
 
-            # Apply RFC 9989 t=y test-mode semantics to derive requested disposition
+            # Apply RFC 9989 §4.7 test-mode semantics to derive requested disposition:
+            # - t=y requests a one-level-lower policy for failing messages:
+            #     reject -> quarantine
+            #     quarantine -> none
+            #     none -> none
+            # - t=n or absent t applies the published policy directly.
+            #
+            # Note: PhishLens is analyzing an email message forensically, not operating
+            # as its receiving mail server. We preserve the published policy separately
+            # from the requested disposition.
             if is_test_mode:
                 if published_target_policy == "reject":
                     disposition = "quarantine"

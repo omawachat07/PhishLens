@@ -22,13 +22,11 @@ RFC 9989 eliminates mandatory reliance on external flat files in favor of native
 
 ### 2. Query Caps & Denial-of-Service Defense
 To prevent DNS amplification and resource exhaustion from deeply nested spoofed subdomains:
-- **Maximum 8 DNS Queries**: RFC 9989 caps the tree walk at a strict ceiling of **8 queries**. If no record is found after 8 lookups, the walk terminates and returns `status="none"`.
-- **7-Label Truncation Rule (RFC 9989 §4.8)**: If the initial Author Domain possesses $\ge 8$ labels (e.g. `l1.l2.l3.l4.l5.l6.l7.corp.example.com`), the receiver immediately truncates the leftmost labels down to 7 labels before querying parent nodes.
+- **Maximum 8 DNS Queries**: RFC 9989 §4.10 caps the tree walk at a strict ceiling of **8 queries** total across the Author Domain and parent domains. If no record is found within 8 lookups, the walk terminates and returns `status="none"`.
+- **7-Label Truncation Rule (RFC 9989 §4.10)**: If the initial Author Domain possesses $> 8$ labels (e.g. `l1.l2.l3.l4.l5.l6.l7.corp.example.com`), query 1 checks the Author Domain, and query 2 immediately jumps to the domain formed by the rightmost 7 labels before proceeding upward label-by-label.
 
-### 3. Standards-Based Justification for Retaining PSL
-While RFC 9989 establishes the DNS Tree Walk as the primary policy discovery mechanism, PhishLens retains the **Public Suffix List (via `tldextract`)** as a secondary safety boundary and alignment fallback:
-1. **Safety Boundary**: Prevents the tree walk from climbing into public registries (e.g. `_dmarc.co.uk` or `_dmarc.com`) in the absence of explicit `psd=y` signals.
-2. **Alignment Fallback**: When evaluating relaxed SPF/DKIM identifier alignment for domains where no DMARC record is published across the tree walk, PSL determines the organizational boundary.
+### 3. Elimination of Public Suffix List Fallback
+Under RFC 9989, the DNS Tree Walk is fully authoritative for discovering the Organizational Domain and evaluating relaxed SPF and DKIM identifier alignment. The Public Suffix List (PSL) has been completely removed from the DMARC evaluation path and cannot override or substitute for Tree Walk results.
 
 ---
 
@@ -39,12 +37,22 @@ While RFC 9989 establishes the DNS Tree Walk as the primary policy discovery mec
 | `v=` | **Mandatory** | Must be `DMARC1` and must appear first. |
 | `p=` | **Mandatory** | Policy for author domain: `none`, `quarantine`, `reject`. |
 | `sp=` | **Optional** | Subdomain policy. Inherited by subdomains if discovered at ancestor node. |
-| `np=` | **New (RFC 9989)** | Non-existent subdomain policy (`none`, `quarantine`, `reject`). Governs subdomains that return `NXDOMAIN`. |
-| `psd=` | **New (RFC 9989)** | Public Suffix Domain flag: `y` (is PSD), `n` (is Org Domain), `u` (unknown/default). Stops tree walk when `psd=y` is encountered at an ancestor level. |
-| `t=` | **New (RFC 9989)** | Testing mode flag: `y` (testing mode enabled), `n` (inactive). |
+| `np=` | **New (RFC 9989 §4.7)** | Non-existent subdomain policy (`none`, `quarantine`, `reject`). Governs subdomains that return `NXDOMAIN`. Does not apply to the root Organizational Domain itself. |
+| `psd=` | **New (RFC 9989 §4.8)** | Public Suffix Domain flag: `y` (is PSD), `n` (is Org Domain), `u` (unknown/default). Stops tree walk when `psd=y` is encountered at an ancestor level. |
+| `t=` | **New (RFC 9989 §4.7)** | Policy test mode tag (`y`, `n`). Default is `n`. Valid values are `y` and `n`. Invalid values default to `n` and do not activate test mode. |
 | `pct=` | **Obsolete / Removed** | Percentage sampling tag has been **removed** from RFC 9989. Conforming receivers MUST apply policy to 100% of messages. Legacy records with `pct` are logged for forensic evidence but enforced at 100%. |
 | `aspf=` | **Optional** | SPF alignment mode: `r` (relaxed, default), `s` (strict). |
 | `adkim=` | **Optional** | DKIM alignment mode: `r` (relaxed, default), `s` (strict). |
+
+### Policy Test-Mode Semantics (`t=`, RFC 9989 §4.7)
+The `t=` tag signals whether the published policy is operating in test mode:
+- **Default Value**: `n`. If the `t` tag is absent or malformed (e.g. `t=invalid`, `t=testing`), it defaults strictly to `n` without activating test mode.
+- **Graduation Effect (`t=y`)**: For failing messages, `t=y` requests receivers apply a policy graduated one level lower:
+  - `reject` $\rightarrow$ `quarantine`
+  - `quarantine` $\rightarrow$ `none`
+  - `none` $\rightarrow$ `none`
+- **Active Enforcement (`t=n` or absent)**: The published policy is applied directly as the requested disposition.
+- **Analyzer vs. Receiver Distinction**: PhishLens is analyzing and investigating email messages forensically, not executing actual SMTP boundary delivery or rejection. It therefore preserves the original published policy separately from the requested disposition, documenting both along with the test-mode status in the forensic evidence.
 
 ---
 
@@ -53,11 +61,11 @@ While RFC 9989 establishes the DNS Tree Walk as the primary policy discovery mec
 DMARC requires that at least one underlying authentication mechanism (SPF or DKIM) passes **and** aligns with the visible `From:` header domain.
 
 ### 1. SPF Alignment
-- **Relaxed Alignment (`aspf=r`, default)**: The RFC 5321 `MAIL FROM` envelope domain and the RFC 5322 `From:` header domain must share the same organizational domain (discovered via Tree Walk or PSL).
+- **Relaxed Alignment (`aspf=r`, default)**: The RFC 5321 `MAIL FROM` envelope domain and the RFC 5322 `From:` header domain must share the same organizational domain (discovered via Tree Walk).
 - **Strict Alignment (`aspf=s`)**: The `MAIL FROM` domain and the `From:` header domain must match identically.
 
 ### 2. DKIM Alignment
-- **Relaxed Alignment (`adkim=r`, default)**: The DKIM signing domain (`d=` tag) and the visible `From:` header domain must share the same organizational domain.
+- **Relaxed Alignment (`adkim=r`, default)**: The DKIM signing domain (`d=` tag) and the visible `From:` header domain must share the same organizational domain (discovered via Tree Walk).
 - **Strict Alignment (`adkim=s`)**: The DKIM signing domain (`d=` tag) and the visible `From:` header domain must match identically.
 
 ---
