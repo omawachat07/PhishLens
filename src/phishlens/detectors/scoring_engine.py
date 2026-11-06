@@ -15,7 +15,7 @@ Verdict rules:
 from typing import Dict, List, Optional, Set, Tuple
 
 from phishlens.core.attachment_models import AttachmentFinding, AttachmentInspectionReport
-from phishlens.core.models import AuthenticationReport, HeaderFinding, HeaderForensicsReport
+from phishlens.core.models import AuthenticationReport, HeaderFinding, HeaderForensicsReport, ParsedEmail
 from phishlens.core.url_models import URLAnalysisReport, URLFinding
 from phishlens.enrichment.models import ReputationFinding, ReputationReport
 from phishlens.reporting.finding_model import (
@@ -42,6 +42,7 @@ class DeterministicScoringEngine:
         url_report: Optional[URLAnalysisReport] = None,
         attachment_report: Optional[AttachmentInspectionReport] = None,
         reputation_report: Optional[ReputationReport] = None,
+        parsed_email: Optional[ParsedEmail] = None,
     ) -> tuple[List[UnifiedFinding], AssessmentSummary]:
         """Run unification, categorical scoring, and verdict determination."""
         raw_candidates: List[UnifiedFinding] = []
@@ -80,13 +81,7 @@ class DeterministicScoringEngine:
         low_count = sum(1 for f in unified if f.severity == SeverityLevel.LOW)
         info_count = sum(1 for f in unified if f.severity == SeverityLevel.INFO)
 
-        # Verdict Selection
-        verdict, justification = self._determine_verdict(
-            breakdown.total_score, crit_count, high_count
-        )
-
-        # Confidence Selection
-        confidence = self._determine_confidence(unified, auth_report)
+        # Evidence sufficiency is assessed independently from risk scoring.\n        evidence_gaps = self._evidence_gaps(parsed_email) if parsed_email is not None else []\n\n        # Verdict Selection\n        verdict, justification = self._determine_verdict(\n            breakdown.total_score, crit_count, high_count, insufficient_evidence=bool(evidence_gaps)\n        )\n\n        # Confidence Selection\n        confidence = (\n            ConfidenceLevel.LOW\n            if evidence_gaps\n            else self._determine_confidence(unified, auth_report)\n        )
 
         summary = AssessmentSummary(
             verdict=verdict,
@@ -99,6 +94,8 @@ class DeterministicScoringEngine:
             medium_findings_count=med_count,
             low_findings_count=low_count,
             info_findings_count=info_count,
+            evidence_completeness=(\n                "INSUFFICIENT" if evidence_gaps else ("BASELINE_PRESENT" if parsed_email else "NOT_ASSESSED")\n            ),
+            evidence_gaps=evidence_gaps,
         )
 
         return unified, summary
@@ -271,9 +268,7 @@ class DeterministicScoringEngine:
         breakdown.total_score = min(100.0, max(0.0, round(raw_total, 1)))
         return correlated_findings, breakdown
 
-    def _determine_verdict(
-        self, score: float, crit_count: int, high_count: int
-    ) -> tuple[AssessmentVerdict, str]:
+    @staticmethod\n    def _evidence_gaps(parsed_email: ParsedEmail) -> List[str]:\n        """Identify minimum structural gaps that prevent a legitimate conclusion."""\n        gaps: List[str] = []\n        if not (parsed_email.metadata.from_header or "").strip():\n            gaps.append("Missing or unparseable From header")\n        readable_body = any(\n            (part.content_type or "").lower().startswith("text/") and not part.is_attachment\n            for part in parsed_email.parts\n        )\n        if not readable_body:\n            gaps.append("No readable text body part was extracted")\n        if parsed_email.errors:\n            gaps.append(f"Parser reported {len(parsed_email.errors)} error(s)")\n        return gaps\n\n    def _determine_verdict(\n        self, score: float, crit_count: int, high_count: int, insufficient_evidence: bool = False\n    ) -> tuple[AssessmentVerdict, str]:
         if crit_count > 0 or score >= 65.0:
             reasons = []
             if crit_count > 0:
@@ -292,7 +287,7 @@ class DeterministicScoringEngine:
                     f"{high_count} high-severity indicators). Analyst review recommended."
                 ),
             )
-        elif score >= 15.0 or high_count == 1:
+        elif insufficient_evidence:\n            return (\n                AssessmentVerdict.INCONCLUSIVE,\n                (\n                    f"Insufficient email evidence for a likely-legitimate conclusion (score: {score:.1f}/100). "\n                    "Review the missing sender or readable body evidence before closing this assessment."\n                ),\n            )\n        elif score >= 15.0 or high_count == 1:
             return (
                 AssessmentVerdict.INCONCLUSIVE,
                 (
