@@ -35,6 +35,7 @@ class InvestigationReport:
         url_report: Optional[URLAnalysisReport] = None,
         attachment_report: Optional[AttachmentInspectionReport] = None,
         reputation_report: Optional[ReputationReport] = None,
+        email_detection: Optional[Dict[str, Any]] = None,
         case_id: Optional[str] = None,
     ):
         self.case_id = case_id or f"PL-{email.sha256[:8].upper()}"
@@ -47,6 +48,7 @@ class InvestigationReport:
         self.url_report = url_report
         self.attachment_report = attachment_report
         self.reputation_report = reputation_report
+        self.email_detection = email_detection or {}
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert entire investigation case into a serializable dictionary."""
@@ -101,6 +103,7 @@ class InvestigationReport:
                 if self.reputation_report is not None and hasattr(self.reputation_report, "to_dict")
                 else None
             ),
+            "email_detection": self.email_detection,
         }
 
     def to_json(self, indent: int = 2) -> str:
