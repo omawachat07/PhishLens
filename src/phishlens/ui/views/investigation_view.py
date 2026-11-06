@@ -9,6 +9,9 @@ import pandas as pd
 import streamlit as st
 
 from phishlens.core.models import AuthenticationStatus
+from phishlens.exports.binaryscope import export_binaryscope_attachments
+from phishlens.exports.intelgraph import export_intelgraph_indicators
+from phishlens.exports.soc_handoff import export_soc_handoff
 from phishlens.storage.database import InvestigationDatabase
 from phishlens.ui.components import (
     render_auth_status_pill,
@@ -692,4 +695,40 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
                 file_name=f"{selected_case}_report.html",
                 mime="text/html",
                 use_container_width=True,
+            )
+
+        st.markdown("---")
+        st.subheader("Portfolio Interoperability & Handoff Packages")
+        st.caption("Structured JSON exports designed for sister portfolio tools and SIEM ticketing.")
+
+        p_col1, p_col2, p_col3 = st.columns(3)
+        with p_col1:
+            intel_payload = export_intelgraph_indicators(report)
+            st.download_button(
+                "🌐 Download IntelGraph IOCs",
+                data=json.dumps(intel_payload, indent=2),
+                file_name=f"{selected_case}_intelgraph.json",
+                mime="application/json",
+                use_container_width=True,
+                help="Normalized observables (domains, IPs, URLs, hashes) for IntelGraph IOC graph repository.",
+            )
+        with p_col2:
+            bs_payload = export_binaryscope_attachments(report)
+            st.download_button(
+                "🔬 Download BinaryScope Triage",
+                data=json.dumps(bs_payload, indent=2),
+                file_name=f"{selected_case}_binaryscope.json",
+                mime="application/json",
+                use_container_width=True,
+                help="Attachment metadata and hashes for BinaryScope static reverse engineering.",
+            )
+        with p_col3:
+            soc_payload = export_soc_handoff(report)
+            st.download_button(
+                "📋 Download SOC Handoff Package",
+                data=json.dumps(soc_payload, indent=2),
+                file_name=f"{selected_case}_soc_handoff.json",
+                mime="application/json",
+                use_container_width=True,
+                help="Complete IR package with response checklist and evidence dossier for ticketing systems.",
             )

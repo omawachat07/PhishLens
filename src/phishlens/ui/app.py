@@ -20,6 +20,7 @@ from phishlens.ui.components import apply_soc_theme
 from phishlens.ui.floating import inject_floating_ui
 from phishlens.ui.views.dashboard import render_dashboard
 from phishlens.ui.views.detection_lab_view import render_detection_lab
+from phishlens.ui.views.exports_view import render_exports_view
 from phishlens.ui.views.history import render_history
 from phishlens.ui.views.investigation_view import render_investigation_view
 from phishlens.ui.views.new_analysis import render_new_analysis
@@ -78,6 +79,7 @@ def main() -> None:
         "Investigation Deep-Dive",
         "Detection Engineering Lab",
         "Case History",
+        "Exports & Integrations",
         "Threat Intelligence",
         "Platform Diagnostics",
     ]
@@ -120,6 +122,8 @@ def main() -> None:
         render_detection_lab()
     elif selected_nav == "Case History":
         render_history(db)
+    elif selected_nav == "Exports & Integrations":
+        render_exports_view(db)
     elif selected_nav == "Threat Intelligence":
         render_threat_intel(db)
     elif selected_nav == "Platform Diagnostics":

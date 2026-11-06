@@ -231,3 +231,11 @@ def test_ui_detection_lab_navigation_and_replay():
         replay_button.click().run()
         assert not at.exception
         assert any("Replay complete" in s.value for s in at.success)
+
+
+def test_ui_exports_view_navigation():
+    """Verify navigating to Exports & Portfolio Integrations view."""
+    at = _init_test_app()
+    at.sidebar.radio[0].set_value("Exports & Integrations").run()
+    assert not at.exception
+    assert any("Exports & Portfolio Integrations" in t.value for t in at.title)
