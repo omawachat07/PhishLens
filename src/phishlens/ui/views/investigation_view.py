@@ -404,7 +404,9 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
                     f"""
                     <div class="soc-card" style="min-height: 290px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <span style="font-weight: 700; color: #A78BFA; font-size: 0.9rem;">SPF (RFC 7208)</span>
+                            <span style="font-weight: 700; color: #A78BFA; font-size: 0.9rem;">
+                                SPF (RFC 7208) {render_smart_tooltip("ℹ", "RFC 7208 Sender Policy Framework: validates connecting client IP.")}
+                            </span>
                             {render_auth_status_pill(spf_status)}
                         </div>
                         <div style="font-size: 0.76rem; color: #94A3B8;">Connecting Client IP:</div>
@@ -427,7 +429,9 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
                     f"""
                     <div class="soc-card" style="min-height: 290px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <span style="font-weight: 700; color: #A78BFA; font-size: 0.9rem;">DKIM (RFC 6376)</span>
+                            <span style="font-weight: 700; color: #A78BFA; font-size: 0.9rem;">
+                                DKIM (RFC 6376) {render_smart_tooltip("ℹ", "RFC 6376 Cryptographic domain signatures.")}
+                            </span>
                             {render_auth_status_pill(dkim_status if sig_count > 0 else "NOT_PRESENT")}
                         </div>
                         <div style="font-size: 0.76rem; color: #94A3B8;">Signatures Detected:</div>
@@ -450,7 +454,9 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
                     f"""
                     <div class="soc-card" style="min-height: 290px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <span style="font-weight: 700; color: #A78BFA; font-size: 0.9rem;">DMARC (RFC 9989)</span>
+                            <span style="font-weight: 700; color: #A78BFA; font-size: 0.9rem;">
+                                DMARC (RFC 9989) {render_smart_tooltip("ℹ", "RFC 9989 Domain authentication and alignment policy.")}
+                            </span>
                             {render_auth_status_pill(dmarc_status)}
                         </div>
                         <div style="font-size: 0.76rem; color: #94A3B8;">Author Domain (From):</div>
@@ -471,7 +477,9 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
                     f"""
                     <div class="soc-card" style="min-height: 290px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <span style="font-weight: 700; color: #A78BFA; font-size: 0.9rem;">ARC (RFC 8617)</span>
+                            <span style="font-weight: 700; color: #A78BFA; font-size: 0.9rem;">
+                                ARC (RFC 8617) {render_smart_tooltip("ℹ", "RFC 8617 Authenticated Received Chain across intermediate mail gateways.")}
+                            </span>
                             {render_auth_status_pill(arc_status)}
                         </div>
                         <div style="font-size: 0.76rem; color: #94A3B8;">Chain Length:</div>

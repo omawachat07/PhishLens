@@ -16,22 +16,24 @@ def apply_soc_theme() -> None:
         /* Google Fonts import */
         @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-        /* Root variables - Light-first SOC Analyst Palette */
+        /* Root variables */
         :root {
-            --bg-main: #F4F7FA;
-            --bg-sidebar: #111827;
-            --bg-card: #FFFFFF;
-            --bg-card-hover: #F8FAFC;
-            --bg-elevated: #FFFFFF;
-            --border-subtle: #E2E8F0;
-            --border-hover: #CBD5E1;
-            --primary-teal: #0F766E;
-            --secondary-cyan: #0891B2;
-            --color-warning: #D97706;
-            --color-danger: #DC2626;
-            --color-success: #16A34A;
-            --text-main: #172033;
-            --text-muted: #64748B;
+            --bg-main: #0B0B14;
+            --bg-sidebar: #11111D;
+            --bg-card: #171525;
+            --bg-card-hover: #1E1B32;
+            --bg-elevated: #201C32;
+            --border-subtle: #302B45;
+            --border-hover: #4E466E;
+            --primary-violet: #A78BFA;
+            --secondary-violet: #8B5CF6;
+            --accent-pink: #F472B6;
+            --accent-cyan: #38BDF8;
+            --color-success: #34D399;
+            --color-warning: #FBBF24;
+            --color-danger: #FB7185;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
         }
 
         /* Streamlit App Container */
@@ -44,27 +46,27 @@ def apply_soc_theme() -> None:
         /* Sidebar Styling */
         section[data-testid="stSidebar"] {
             background-color: var(--bg-sidebar) !important;
-            border-right: 1px solid #1F2937 !important;
+            border-right: 1px solid var(--border-subtle) !important;
         }
         section[data-testid="stSidebar"] * {
             color: #E2E8F0 !important;
         }
         section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] label {
             background-color: transparent !important;
-            border-radius: 6px !important;
+            border-radius: 8px !important;
             padding: 8px 12px !important;
-            margin-bottom: 3px !important;
-            transition: all 0.15s ease !important;
-            color: #94A3B8 !important;
+            margin-bottom: 4px !important;
+            transition: all 0.2s ease !important;
+            color: var(--text-muted) !important;
         }
         section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] label:hover {
-            background-color: rgba(255, 255, 255, 0.05) !important;
-            color: #FFFFFF !important;
+            background-color: rgba(167, 139, 250, 0.08) !important;
+            color: var(--text-main) !important;
         }
         section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] label[data-checked="true"] {
-            background: rgba(15, 118, 110, 0.25) !important;
-            border-left: 3px solid #0F766E !important;
-            color: #FFFFFF !important;
+            background: linear-gradient(90deg, rgba(139, 92, 246, 0.2) 0%, rgba(167, 139, 250, 0.05) 100%) !important;
+            border-left: 3px solid var(--primary-violet) !important;
+            color: #ffffff !important;
             font-weight: 600 !important;
         }
 
@@ -72,27 +74,28 @@ def apply_soc_theme() -> None:
         .soc-card {
             background: var(--bg-card);
             border: 1px solid var(--border-subtle);
-            border-radius: 8px;
+            border-radius: 10px;
             padding: 20px;
             margin-bottom: 16px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-            transition: border-color 0.15s ease;
+            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
+            transition: transform 0.2s ease, border-color 0.2s ease;
         }
         .soc-card:hover {
             border-color: var(--border-hover);
         }
 
         .metric-card {
-            background: #FFFFFF;
+            background: linear-gradient(145deg, #171525 0%, #151323 100%);
             border: 1px solid var(--border-subtle);
-            border-radius: 8px;
+            border-radius: 10px;
             padding: 16px;
             margin-bottom: 12px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-            transition: border-color 0.15s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transition: transform 0.15s ease, border-color 0.15s ease;
         }
         .metric-card:hover {
-            border-color: var(--primary-teal);
+            transform: translateY(-2px);
+            border-color: var(--primary-violet);
         }
         .metric-title {
             color: var(--text-muted);
@@ -119,7 +122,7 @@ def apply_soc_theme() -> None:
             font-size: 0.82rem;
             letter-spacing: 0.5px;
             text-transform: uppercase;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
             white-space: nowrap;
         }
         .severity-badge {
@@ -136,8 +139,8 @@ def apply_soc_theme() -> None:
         /* Long String and Code Break Fixes */
         code, pre {
             font-family: 'JetBrains Mono', monospace !important;
-            color: #0F766E !important;
-            background-color: #F1F5F9 !important;
+            color: var(--accent-cyan) !important;
+            background-color: #12101F !important;
             border: 1px solid var(--border-subtle) !important;
             border-radius: 6px !important;
             word-break: break-all !important;
@@ -155,7 +158,7 @@ def apply_soc_theme() -> None:
             justify-content: space-between;
             align-items: center;
             padding: 12px 18px;
-            background: #FFFFFF;
+            background: var(--bg-sidebar);
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
             margin-bottom: 24px;
@@ -167,7 +170,7 @@ def apply_soc_theme() -> None:
             border-radius: 50%;
             display: inline-block;
             margin-right: 6px;
-            box-shadow: 0 0 6px var(--color-success);
+            box-shadow: 0 0 8px var(--color-success);
             animation: pulse-dot 2s infinite ease-in-out;
         }
         @keyframes pulse-dot {
@@ -176,23 +179,23 @@ def apply_soc_theme() -> None:
         }
 
         /* Tab styling */
-        .stTabs [data-baseweb="tab-list"] {
+        .stTabs [data-baseweb="tab-list"], [role="tablist"] {
             gap: 6px;
-            background-color: #F1F5F9;
+            background-color: var(--bg-sidebar);
             padding: 6px;
             border-radius: 8px;
             border: 1px solid var(--border-subtle);
         }
-        .stTabs [data-baseweb="tab"] {
+        .stTabs [data-baseweb="tab"], [data-testid="stTab"] {
             border-radius: 6px !important;
             color: var(--text-muted) !important;
             font-weight: 600 !important;
             padding: 6px 14px !important;
             border: none !important;
         }
-        .stTabs [aria-selected="true"] {
-            background-color: #FFFFFF !important;
-            color: var(--primary-teal) !important;
+        .stTabs [aria-selected="true"], [data-testid="stTab"][aria-selected="true"] {
+            background-color: var(--bg-card) !important;
+            color: var(--primary-violet) !important;
             border: 1px solid var(--border-subtle) !important;
         }
 

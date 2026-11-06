@@ -126,7 +126,7 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
         )
 
         fixtures_dir = (
-            Path(__file__).resolve().parent.parent.parent.parent
+            Path(__file__).resolve().parent.parent.parent.parent.parent
             / "tests"
             / "fixtures"
             / "validation_corpus"
