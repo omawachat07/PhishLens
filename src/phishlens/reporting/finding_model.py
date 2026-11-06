@@ -104,6 +104,8 @@ class AssessmentSummary:
     medium_findings_count: int = 0
     low_findings_count: int = 0
     info_findings_count: int = 0
+    evidence_completeness: str = "NOT_ASSESSED"
+    evidence_gaps: List[str] = field(default_factory=list)
     timestamp: datetime = field(default_factory=datetime.now)
 
     def to_dict(self) -> Dict[str, Any]:
