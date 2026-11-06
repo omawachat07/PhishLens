@@ -8,6 +8,7 @@ and separate display values.
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from enum import Enum
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 
@@ -276,6 +277,7 @@ class SenderIdentityAnalysis:
     is_from_return_path_mismatch: bool = False
     is_display_name_spoofed: bool = False
     has_multiple_from: bool = False
+    is_mailing_list: bool = False
     notes: List[str] = field(default_factory=list)
 
 
@@ -372,6 +374,79 @@ class HeaderForensicsReport:
 # =============================================================================
 
 
+class AuthenticationStatus(str, Enum):
+    """
+    Standardized email authentication status taxonomy for defensive SOC analysis.
+
+    Strictly differentiates missing records (NONE) from failed evaluations (FAIL),
+    transient DNS errors (TEMPORARY_ERROR), unsupplied prerequisites (UNAVAILABLE),
+    and offline execution (NOT_EVALUATED).
+    """
+
+    PASS = "PASS"  # noqa: S105
+    FAIL = "FAIL"
+    NONE = "NONE"
+    NOT_EVALUATED = "NOT_EVALUATED"
+    UNAVAILABLE = "UNAVAILABLE"
+    TEMPORARY_ERROR = "TEMPORARY_ERROR"
+    UNKNOWN = "UNKNOWN"
+
+    @classmethod
+    def from_protocol_result(cls, raw: Optional[str]) -> "AuthenticationStatus":
+        """Normalize raw protocol status strings into standard AuthenticationStatus enum."""
+        if not raw:
+            return cls.NONE
+        s = str(raw).strip().lower()
+        if s == "pass":
+            return cls.PASS
+        if s in ("fail", "hardfail", "permerror", "policy_reject"):
+            return cls.FAIL
+        if s == "softfail":
+            return cls.FAIL  # Treat softfail as failure for authentication alignment
+        if s in ("none", "no_record", "nxdomain", "neutral"):
+            return cls.NONE
+        if s in ("temperror", "timeout", "servfail", "dns_error"):
+            return cls.TEMPORARY_ERROR
+        if s in ("unavailable", "unverifiable", "missing_ip", "invalid_chain"):
+            return cls.UNAVAILABLE
+        if s in ("not_evaluated", "skipped", "offline"):
+            return cls.NOT_EVALUATED
+        return cls.UNKNOWN
+
+    @property
+    def analyst_implication(self) -> str:
+        """Provide human-readable SOC analyst implication for this status."""
+        implications = {
+            "PASS": (
+                "Cryptographic signature or authorized sender IP verified successfully "
+                "against authoritative DNS policy."
+            ),
+            "FAIL": (
+                "Authentication failed against published policy or cryptographic signature "
+                "calculation mismatch."
+            ),
+            "NONE": (
+                "No published authentication record or signature found for the evaluated "
+                "domain in DNS."
+            ),
+            "NOT_EVALUATED": (
+                "Protocol was not evaluated (e.g. offline execution mode without cached records)."
+            ),
+            "UNAVAILABLE": (
+                "Prerequisite forensic evidence (such as verified connecting IP) was absent."
+            ),
+            "TEMPORARY_ERROR": (
+                "Transient DNS failure or query timeout occurred during verification; "
+                "lookup was inconclusive."
+            ),
+            "UNKNOWN": (
+                "Authentication outcome could not be deterministically "
+                "resolved from available evidence."
+            ),
+        }
+        return implications.get(self.value, "Authentication outcome is undetermined.")
+
+
 @dataclass
 class AuthenticationEvidence:
     """Forensic evidence pointer supporting an authentication verdict."""
@@ -415,6 +490,11 @@ class SPFResult:
     dns_lookups_count: int = 0
     void_lookups_count: int = 0
 
+    @property
+    def normalized_status(self) -> AuthenticationStatus:
+        """Standardized AuthenticationStatus enum."""
+        return AuthenticationStatus.from_protocol_result(self.status)
+
 
 @dataclass
 class DKIMResult:
@@ -438,6 +518,11 @@ class DKIMResult:
     raw_signature_header: Optional[str] = None
     error_or_limitation: Optional[str] = None
     verification_type: str = "independently_verified"
+
+    @property
+    def normalized_status(self) -> AuthenticationStatus:
+        """Standardized AuthenticationStatus enum."""
+        return AuthenticationStatus.from_protocol_result(self.status)
 
 
 @dataclass
@@ -471,6 +556,11 @@ class DMARCResult:
     error_or_limitation: Optional[str] = None
     verification_type: str = "independently_verified"
 
+    @property
+    def normalized_status(self) -> AuthenticationStatus:
+        """Standardized AuthenticationStatus enum."""
+        return AuthenticationStatus.from_protocol_result(self.status)
+
 
 @dataclass
 class ARCResult:
@@ -489,6 +579,11 @@ class ARCResult:
     error_or_limitation: Optional[str] = None
     verification_type: str = "independently_verified"
     details: Dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def normalized_status(self) -> AuthenticationStatus:
+        """Standardized AuthenticationStatus enum."""
+        return AuthenticationStatus.from_protocol_result(self.status)
 
 
 @dataclass

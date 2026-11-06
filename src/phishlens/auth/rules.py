@@ -178,6 +178,25 @@ class AuthenticationRulesEngine:
                     evidence=[HeaderEvidence("domain", spf.relevant_domain or "N/A")],
                 )
             )
+        elif spf.status == "none":
+            findings.append(
+                HeaderFinding(
+                    finding_id="AUTH-SPF-007",
+                    category="AUTHENTICATION",
+                    severity="LOW",
+                    confidence="HIGH",
+                    title="No Published SPF Record",
+                    explanation=(
+                        f"Domain '{spf.relevant_domain}' has not published an RFC 7208 SPF policy "
+                        "record ('v=spf1') in DNS."
+                    ),
+                    limitations=(
+                        "Without an SPF record, receiving mail systems cannot verify whether "
+                        "the connecting IP is authorized to send on behalf of this domain."
+                    ),
+                    evidence=[HeaderEvidence("domain", spf.relevant_domain or "N/A")],
+                )
+            )
 
         return findings
 
@@ -333,6 +352,25 @@ class AuthenticationRulesEngine:
                     limitations=(
                         "Sending domain has not deployed DMARC protection against "
                         "domain impersonation."
+                    ),
+                    evidence=[HeaderEvidence("from_domain", dmarc.from_domain or "N/A")],
+                )
+            )
+        elif dmarc.status == "temperror":
+            findings.append(
+                HeaderFinding(
+                    finding_id="AUTH-DMARC-004",
+                    category="AUTHENTICATION",
+                    severity="LOW",
+                    confidence="HIGH",
+                    title="DMARC Temporary DNS Error (TempError)",
+                    explanation=(
+                        f"Temporary DNS resolution failure during DMARC policy query: "
+                        f"{dmarc.error_or_limitation or 'DNS query timed out'}"
+                    ),
+                    limitations=(
+                        "DNS timeout or transient resolver failure. DMARC policy could not "
+                        "be deterministically confirmed."
                     ),
                     evidence=[HeaderEvidence("from_domain", dmarc.from_domain or "N/A")],
                 )

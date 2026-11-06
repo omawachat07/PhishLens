@@ -12,7 +12,7 @@ Verdict rules:
   (Deliberately NEVER outputs "SAFE").
 """
 
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from phishlens.core.attachment_models import AttachmentFinding, AttachmentInspectionReport
 from phishlens.core.models import AuthenticationReport, HeaderFinding, HeaderForensicsReport
@@ -22,6 +22,7 @@ from phishlens.reporting.finding_model import (
     AssessmentSummary,
     AssessmentVerdict,
     ConfidenceLevel,
+    EvidenceSufficiency,
     FindingCategory,
     ScoreBreakdown,
     SeverityLevel,
@@ -80,13 +81,59 @@ class DeterministicScoringEngine:
         low_count = sum(1 for f in unified if f.severity == SeverityLevel.LOW)
         info_count = sum(1 for f in unified if f.severity == SeverityLevel.INFO)
 
+        # Check for coordinated cross-subsystem brand impersonation
+        has_hdr_brand = any(f.finding_id in ("HDR-BRAND-001", "HDR-BRAND-002") for f in unified)
+        has_url_brand = any(
+            f.finding_id
+            in (
+                "URL-LOOKALIKE-001",
+                "URL-LOOKALIKE-002",
+                "URL-LOOKALIKE-003",
+                "URL-LOOKALIKE-004",
+                "URL-MISMATCH-001",
+            )
+            for f in unified
+        )
+        is_coordinated_brand_attack = has_hdr_brand and has_url_brand
+
+        # Evaluate evidence sufficiency
+        sufficiency, subsystem_status = self._evaluate_evidence_sufficiency(
+            header_report, auth_report, url_report, attachment_report, reputation_report
+        )
+
         # Verdict Selection
         verdict, justification = self._determine_verdict(
-            breakdown.total_score, crit_count, high_count
+            breakdown.total_score,
+            crit_count,
+            high_count,
+            sufficiency=sufficiency,
+            is_coordinated_brand_attack=is_coordinated_brand_attack,
         )
 
         # Confidence Selection
         confidence = self._determine_confidence(unified, auth_report)
+
+        # Forensic Dossier (Rules, supporting, missing, contradictory, limitations, recs)
+        (
+            trig_rules,
+            sup_ev,
+            miss_ev,
+            contra_ev,
+            conf_limits,
+            resp_recs,
+        ) = self._derive_verdict_dossier(
+            unified=unified,
+            breakdown=breakdown,
+            verdict=verdict,
+            confidence=confidence,
+            sufficiency=sufficiency,
+            subsystem_status=subsystem_status,
+            header_report=header_report,
+            auth_report=auth_report,
+            url_report=url_report,
+            attachment_report=attachment_report,
+            reputation_report=reputation_report,
+        )
 
         summary = AssessmentSummary(
             verdict=verdict,
@@ -99,9 +146,105 @@ class DeterministicScoringEngine:
             medium_findings_count=med_count,
             low_findings_count=low_count,
             info_findings_count=info_count,
+            evidence_sufficiency=sufficiency,
+            subsystem_status=subsystem_status,
+            triggered_rules=trig_rules,
+            supporting_evidence=sup_ev,
+            missing_evidence=miss_ev,
+            contradictory_evidence=contra_ev,
+            confidence_limitations=conf_limits,
+            response_recommendations=resp_recs,
         )
 
         return unified, summary
+
+    def _evaluate_evidence_sufficiency(
+        self,
+        header_report: Optional[HeaderForensicsReport],
+        auth_report: Optional[AuthenticationReport],
+        url_report: Optional[URLAnalysisReport],
+        attachment_report: Optional[AttachmentInspectionReport],
+        reputation_report: Optional[ReputationReport],
+    ) -> Tuple[EvidenceSufficiency, Dict[str, str]]:
+        """Evaluate completeness and reliability of available forensic evidence."""
+        status: Dict[str, str] = {}
+
+        # 1. Headers status
+        if (
+            header_report
+            and header_report.sender_identity
+            and header_report.sender_identity.from_addresses
+        ):
+            status["headers"] = "COMPLETED"
+        else:
+            status["headers"] = "MISSING_OR_EMPTY"
+
+        # 2. Authentication status
+        has_positive_auth = False
+        auth_state = "UNAVAILABLE"
+        if auth_report:
+            spf_st = (auth_report.spf.status if auth_report.spf else "").lower()
+            dmarc_st = (auth_report.dmarc.status if auth_report.dmarc else "").lower()
+            dkim_sigs = auth_report.dkim_signatures or []
+            has_dkim_pass = any((d.status or "").lower() == "pass" for d in dkim_sigs)
+
+            if spf_st == "pass" or dmarc_st == "pass" or has_dkim_pass:
+                has_positive_auth = True
+                auth_state = "VERIFIED_PASS"
+            elif any(s in ("fail", "softfail") for s in (spf_st, dmarc_st)) or any(
+                (d.status or "").lower() == "fail" for d in dkim_sigs
+            ):
+                auth_state = "VERIFIED_FAIL"
+            elif any(s == "temperror" for s in (spf_st, dmarc_st)):
+                auth_state = "TEMPORARY_ERROR"
+            elif spf_st in ("none", "unavailable") and dmarc_st in ("none", ""):
+                auth_state = "NOT_PRESENT_OR_UNAVAILABLE"
+            else:
+                auth_state = "COMPLETED"
+        status["authentication"] = auth_state
+
+        # 3. URLs status
+        if url_report:
+            u_count = len(url_report.extracted_urls)
+            status["urls"] = f"INSPECTED_{u_count}" if u_count > 0 else "NO_URLS"
+        else:
+            status["urls"] = "NOT_EVALUATED"
+
+        # 4. Attachments status
+        if attachment_report:
+            a_count = len(attachment_report.inspected_attachments)
+            status["attachments"] = f"INSPECTED_{a_count}" if a_count > 0 else "NO_ATTACHMENTS"
+        else:
+            status["attachments"] = "NOT_EVALUATED"
+
+        # 5. Reputation status
+        if reputation_report:
+            status["reputation"] = "COMPLETED"
+        else:
+            status["reputation"] = "SKIPPED_OFFLINE_OR_NO_CONSENT"
+
+        # Check for verified internal provenance
+        is_verified_internal = False
+        if (
+            header_report
+            and header_report.route_analysis
+            and header_report.route_analysis.hops_physical
+        ):
+            all_ips = header_report.all_ips
+            if all_ips and all(ip.classification in ("private", "loopback") for ip in all_ips):
+                is_verified_internal = True
+
+        # Overall sufficiency determination
+        if status["headers"] == "MISSING_OR_EMPTY":
+            sufficiency = EvidenceSufficiency.INSUFFICIENT
+        elif has_positive_auth or is_verified_internal:
+            sufficiency = EvidenceSufficiency.HIGH
+        elif auth_state in ("VERIFIED_FAIL", "TEMPORARY_ERROR"):
+            sufficiency = EvidenceSufficiency.MODERATE
+        else:
+            sufficiency = EvidenceSufficiency.LIMITED
+
+        return sufficiency, status
 
     def _extract_observable(self, finding: UnifiedFinding) -> Optional[str]:
         """Extract primary observable indicator string for correlation."""
@@ -272,13 +415,22 @@ class DeterministicScoringEngine:
         return correlated_findings, breakdown
 
     def _determine_verdict(
-        self, score: float, crit_count: int, high_count: int
+        self,
+        score: float,
+        crit_count: int,
+        high_count: int,
+        sufficiency: EvidenceSufficiency = EvidenceSufficiency.MODERATE,
+        is_coordinated_brand_attack: bool = False,
     ) -> tuple[AssessmentVerdict, str]:
-        if crit_count > 0 or score >= 65.0:
+        if crit_count > 0 or score >= 60.0:
             reasons = []
+            if is_coordinated_brand_attack:
+                reasons.append(
+                    "coordinated cross-subsystem brand impersonation (header From + URL payload)"
+                )
             if crit_count > 0:
                 reasons.append(f"{crit_count} critical indicator(s)")
-            if score >= 65.0:
+            if score >= 60.0:
                 reasons.append(f"composite risk score of {score:.1f}/100")
             return (
                 AssessmentVerdict.LIKELY_PHISHING,
@@ -301,13 +453,25 @@ class DeterministicScoringEngine:
                 ),
             )
         else:
-            return (
-                AssessmentVerdict.LIKELY_LEGITIMATE,
-                (
-                    f"No significant malicious indicators identified (score: {score:.1f}/100). "
-                    "Note: PhishLens does not certify any message as unconditionally safe."
-                ),
-            )
+            # Low score (< 15.0)
+            if sufficiency in (EvidenceSufficiency.INSUFFICIENT, EvidenceSufficiency.LIMITED):
+                return (
+                    AssessmentVerdict.INCONCLUSIVE,
+                    (
+                        f"Low risk score ({score:.1f}/100) with insufficient positive "
+                        "cryptographic authentication or verified provenance. "
+                        "Cannot certify message as legitimate."
+                    ),
+                )
+            else:
+                return (
+                    AssessmentVerdict.LIKELY_LEGITIMATE,
+                    (
+                        f"No significant malicious indicators identified (score: {score:.1f}/100) "
+                        "with verified authentication/provenance. (Note: PhishLens does not "
+                        "certify any message as unconditionally safe)."
+                    ),
+                )
 
     def _determine_confidence(
         self, unified: List[UnifiedFinding], auth_report: Optional[AuthenticationReport]
@@ -323,6 +487,175 @@ class DeterministicScoringEngine:
         ):
             return ConfidenceLevel.LOW
         return ConfidenceLevel.MEDIUM
+
+    def _derive_verdict_dossier(
+        self,
+        unified: List[UnifiedFinding],
+        breakdown: ScoreBreakdown,
+        verdict: AssessmentVerdict,
+        confidence: ConfidenceLevel,
+        sufficiency: EvidenceSufficiency,
+        subsystem_status: Dict[str, str],
+        header_report: Optional[HeaderForensicsReport],
+        auth_report: Optional[AuthenticationReport],
+        url_report: Optional[URLAnalysisReport],
+        attachment_report: Optional[AttachmentInspectionReport],
+        reputation_report: Optional[ReputationReport],
+    ) -> Tuple[List[str], List[Dict[str, Any]], List[str], List[str], List[str], List[str]]:
+        """
+        Derive explainable forensic dossier:
+        1. triggered_rules
+        2. supporting_evidence
+        3. missing_evidence
+        4. contradictory_evidence
+        5. confidence_limitations
+        6. response_recommendations
+        """
+        triggered_rules: List[str] = [
+            f.finding_id
+            for f in unified
+            if f.severity != SeverityLevel.INFO and f.score_impact > 0.0
+        ]
+        # Include critical/high INFO rules if any
+        for f in unified:
+            if (
+                f.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
+                and f.finding_id not in triggered_rules
+            ):
+                triggered_rules.append(f.finding_id)
+
+        supporting_evidence: List[Dict[str, Any]] = []
+        for f in unified:
+            if f.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH, SeverityLevel.MEDIUM):
+                supporting_evidence.append(
+                    {
+                        "finding_id": f.finding_id,
+                        "title": f.title,
+                        "severity": f.severity.value,
+                        "score_impact": f.score_impact,
+                        "evidence": f.evidence,
+                        "observable": f.observable_id,
+                    }
+                )
+
+        missing_evidence: List[str] = []
+        if subsystem_status.get("headers") == "MISSING_OR_EMPTY":
+            missing_evidence.append("RFC 5322 header structure is missing or unparseable.")
+        if subsystem_status.get("authentication") in (
+            "NOT_PRESENT_OR_UNAVAILABLE",
+            "UNAVAILABLE",
+        ):
+            missing_evidence.append(
+                "Independent connecting IP unsupplied; independent SPF evaluation unavailable."
+            )
+        if auth_report and not auth_report.dkim_signatures:
+            missing_evidence.append("No cryptographic DKIM signatures present in message headers.")
+        if auth_report and (not auth_report.dmarc or auth_report.dmarc.status in ("none", "")):
+            missing_evidence.append(
+                "Author domain publishes no DMARC policy record (_dmarc.<domain>)."
+            )
+        if subsystem_status.get("reputation") == "SKIPPED_OFFLINE_OR_NO_CONSENT":
+            missing_evidence.append(
+                "External threat intelligence reputation feeds skipped "
+                "(offline containment active)."
+            )
+
+        contradictory_evidence: List[str] = []
+        has_suspicious = breakdown.total_score >= 35.0 or any(
+            f.severity in (SeverityLevel.HIGH, SeverityLevel.CRITICAL) for f in unified
+        )
+        if auth_report and has_suspicious:
+            if auth_report.dmarc and auth_report.dmarc.status == "pass":
+                contradictory_evidence.append(
+                    "Message author domain satisfies strict DMARC alignment "
+                    "despite suspicious content."
+                )
+            if any((d.status or "").lower() == "pass" for d in (auth_report.dkim_signatures or [])):
+                contradictory_evidence.append(
+                    "Valid cryptographic DKIM signature present from authoritative sending domain."
+                )
+        if (
+            header_report
+            and header_report.all_ips
+            and all(ip.classification in ("private", "loopback") for ip in header_report.all_ips)
+        ):
+            if has_suspicious:
+                contradictory_evidence.append(
+                    "All transit hops resolve to internal private RFC 1918 address space."
+                )
+
+        confidence_limitations: List[str] = []
+        if sufficiency in (EvidenceSufficiency.INSUFFICIENT, EvidenceSufficiency.LIMITED):
+            confidence_limitations.append(
+                "Evidence completeness is limited; unverified external relays or absent "
+                "authentication records prevent high confidence."
+            )
+        confidence_limitations.append(
+            "Offline forensic analysis cannot verify live domain age, dynamic DNS changes, "
+            "or active URL landing pages."
+        )
+        if header_report and header_report.route_analysis:
+            hops = header_report.route_analysis.hops_physical
+            if len(hops) > 1 and not (
+                auth_report and auth_report.arc and auth_report.arc.status == "pass"
+            ):
+                confidence_limitations.append(
+                    "Unsealed intermediate Received hops can be injected by upstream MTAs "
+                    "without cryptographic ARC seals."
+                )
+
+        response_recommendations: List[str] = []
+        if verdict == AssessmentVerdict.LIKELY_PHISHING:
+            response_recommendations.extend(
+                [
+                    "Quarantine or purge message from recipient mailboxes via SOC mail admin.",
+                    "Do not interact with extracted URLs or execute attached payloads.",
+                    "Search mail gateway telemetry for other recipients receiving identical "
+                    "Message-ID, Subject, or sender.",
+                    "If recipient accessed embedded links, initiate credential reset and "
+                    "revoke active session tokens.",
+                    "Preserve raw RFC 5322 .eml message for evidence archival and rule training.",
+                ]
+            )
+        elif verdict == AssessmentVerdict.SUSPICIOUS:
+            response_recommendations.extend(
+                [
+                    "Contact sender via verified out-of-band channel (phone/internal chat) "
+                    "to confirm legitimacy.",
+                    "Advise recipient not to open attachments or authenticate on linked domains.",
+                    "Handoff attachment metadata to BinaryScope for static reverse engineering "
+                    "if file payload exists.",
+                    "Export normalized observables to IntelGraph for threat cluster tracking.",
+                ]
+            )
+        elif verdict == AssessmentVerdict.INCONCLUSIVE:
+            response_recommendations.extend(
+                [
+                    "Exercise caution: evidence is insufficient to verify legitimacy or "
+                    "confirm malicious intent.",
+                    "Check whether message was expected business correspondence or an "
+                    "auto-forwarded mailing list.",
+                    "Inspect intermediate gateway logs to identify actual connecting IP "
+                    "for SPF verification.",
+                ]
+            )
+        elif verdict == AssessmentVerdict.LIKELY_LEGITIMATE:
+            response_recommendations.extend(
+                [
+                    "Message exhibits consistent sender identity, positive authentication, "
+                    "and zero high-risk indicators.",
+                    "Standard organizational security awareness guidelines remain applicable.",
+                ]
+            )
+
+        return (
+            triggered_rules,
+            supporting_evidence,
+            missing_evidence,
+            contradictory_evidence,
+            confidence_limitations,
+            response_recommendations,
+        )
 
     def _from_header_finding(self, hf: HeaderFinding) -> UnifiedFinding:
         sev_map = {

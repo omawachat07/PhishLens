@@ -32,6 +32,17 @@ SCHEME_URL_REGEX = re.compile(
     """
 )
 
+# Regex for standard and bare www URLs in plain text or HTML text nodes
+WWW_URL_REGEX = re.compile(
+    r"""(?xi)
+    \b
+    www\.
+    [a-z0-9](?:[a-z0-9-]*[a-z0-9])?
+    (?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+
+    (?:/[^\s<>"'{}|\\^`]*)?
+    """
+)
+
 # Regex for bracketed dot defanging (e.g., example[.]com, 192[.]168[.]1[.]1)
 BRACKET_DEFANG_REGEX = re.compile(
     r"""(?xi)
@@ -48,12 +59,14 @@ TRAILING_PUNCTUATION = re.compile(r"""[.,;:!?)\]>'"]+$""")
 
 def normalize_defanged_url(url: str) -> Tuple[str, bool]:
     """
-    Check if a URL is defanged and return (normalized_url, is_defanged).
+    Check if a URL is defanged or un-schemed and return (normalized_url, is_defanged).
 
     Preserves the raw string separately; normalization is for parsing only.
     """
+    import html as html_module
+
     is_defanged = False
-    norm = url.strip()
+    norm = html_module.unescape(url.strip())
 
     # Normalize scheme: hxxp -> http, hxxps -> https, fxp -> ftp
     if norm.lower().startswith("hxxps://"):
@@ -66,7 +79,7 @@ def normalize_defanged_url(url: str) -> Tuple[str, bool]:
         norm = "ftp://" + norm[6:]
         is_defanged = True
 
-    # Normalize bracketed separators: [.], (.), {.} -> .
+    # Normalize bracketed separators: [.], (.), {.}, [dot] -> .
     for bracket_pattern in ("[.]", "(.)", "{.}", "[dot]"):
         if bracket_pattern in norm:
             norm = norm.replace(bracket_pattern, ".")
@@ -77,9 +90,20 @@ def normalize_defanged_url(url: str) -> Tuple[str, bool]:
         norm = norm.replace("[:]", ":")
         is_defanged = True
 
-    # Add scheme if bare domain with dot defanging was extracted
-    if is_defanged and not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", norm):
-        norm = "http://" + norm
+    # Normalize bracketed slashes: [/] -> /
+    if "[/]" in norm:
+        norm = norm.replace("[/]", "/")
+        is_defanged = True
+
+    # Normalize protocol-relative URLs (//example.com/...)
+    if norm.startswith("//"):
+        norm = "http:" + norm
+    # Add scheme if bare domain or www. was extracted without scheme
+    elif not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", norm) and not norm.lower().startswith(
+        ("javascript:", "data:", "file:", "blob:", "mailto:")
+    ):
+        if is_defanged or norm.lower().startswith("www.") or ("." in norm and "/" in norm):
+            norm = "http://" + norm
 
     return norm, is_defanged
 
@@ -210,7 +234,11 @@ class SafeHTMLURLExtractor(HTMLParser):
         if len(raw_val) > self.config.max_url_length:
             raw_val = raw_val[: self.config.max_url_length]
 
-        norm_url, is_defanged = normalize_defanged_url(raw_val)
+        # Strip embedded CRLF and tabs in HTML attributes (HTML5 spec stripping)
+        clean_target = (
+            re.sub(r"[\r\n\t]+", "", raw_val).strip() if location.startswith("html_") else raw_val
+        )
+        norm_url, is_defanged = normalize_defanged_url(clean_target)
         self.extracted_urls.append(
             ExtractedURL(
                 raw_url=raw_val,
@@ -290,6 +318,36 @@ class URLExtractor:
                 continue
             if len(cleaned) > config.max_url_length:
                 cleaned = cleaned[: config.max_url_length]
+            span = (match.start(), match.start() + len(cleaned))
+            seen_spans.add(span)
+            norm_url, is_defanged = normalize_defanged_url(cleaned)
+            results.append(
+                ExtractedURL(
+                    raw_url=cleaned,
+                    source_location=source_location,
+                    mime_part_id=mime_part_id,
+                    anchor_text=None,
+                    is_defanged=is_defanged,
+                    normalized_url=norm_url,
+                    byte_offset=match.start(),
+                )
+            )
+
+        # 3. Bare www. URLs in plain text or text nodes (e.g., www.example.com/login)
+        for match in WWW_URL_REGEX.finditer(text):
+            if len(results) >= config.max_urls_per_message:
+                break
+            start, end = match.start(), match.end()
+            if any(s <= start and end <= e for s, e in seen_spans):
+                continue
+            raw_match = match.group(0)
+            cleaned = TRAILING_PUNCTUATION.sub("", raw_match)
+            if not cleaned:
+                continue
+            if len(cleaned) > config.max_url_length:
+                cleaned = cleaned[: config.max_url_length]
+            span = (match.start(), match.start() + len(cleaned))
+            seen_spans.add(span)
             norm_url, is_defanged = normalize_defanged_url(cleaned)
             results.append(
                 ExtractedURL(
@@ -361,7 +419,8 @@ class URLExtractor:
 
     def extract_from_email(self, parsed_email: ParsedEmail) -> List[ExtractedURL]:
         """
-        Extract all URLs from text/plain and text/html MIME parts of a ParsedEmail.
+        Extract all URLs from text/plain and text/html MIME parts of a ParsedEmail,
+        with defensive fallback to raw email payload if parts were unpopulated.
         """
         all_urls: List[ExtractedURL] = []
 
@@ -380,6 +439,21 @@ class URLExtractor:
                 html_str = self._decode_payload(part.raw_payload_bytes, part.charset)
                 extracted = self.extract_from_html(html_str, mime_part_id=part.part_id)
                 all_urls.extend(extracted)
+
+        # Defensive fallback: if no URLs found in MIME parts, scan raw email body directly
+        if not all_urls and parsed_email.raw_bytes:
+            raw_text = self._decode_payload(parsed_email.raw_bytes, "utf-8")
+            # Only scan the body portion (after double CRLF or LF)
+            body_text = raw_text
+            for sep in ("\r\n\r\n", "\n\n"):
+                if sep in raw_text:
+                    body_text = raw_text.split(sep, 1)[1]
+                    break
+            if body_text.strip():
+                fallback_extracted = self.extract_from_text(
+                    body_text, source_location="fallback_raw_body"
+                )
+                all_urls.extend(fallback_extracted)
 
         return all_urls[: self.config.max_urls_per_message]
 
