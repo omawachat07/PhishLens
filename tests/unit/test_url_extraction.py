@@ -227,3 +227,22 @@ def test_no_remote_network_calls_during_extraction():
         assert not mock_socket.called
         assert not mock_urlopen.called
         assert len(extracted) >= 3
+
+
+def test_bare_www_url_extraction_plain_and_html():
+    """Verify bare www. URLs without scheme are extracted and normalized."""
+    extractor = URLExtractor()
+
+    # Plain text extraction
+    plain_text = "Please verify your account at www.paypal-update.com/login today."
+    plain_extracted = extractor.extract_from_text(plain_text)
+    assert len(plain_extracted) == 1
+    assert "www.paypal-update.com/login" in plain_extracted[0].raw_url
+    assert plain_extracted[0].normalized_url.startswith("http://www.paypal-update.com/login")
+
+    # HTML text node extraction
+    html_content = "<p>Visit www.security-alert.org/auth now to resolve.</p>"
+    html_extracted = extractor.extract_from_html(html_content)
+    assert len(html_extracted) >= 1
+    raw_urls = [u.raw_url for u in html_extracted]
+    assert any("www.security-alert.org/auth" in u for u in raw_urls)

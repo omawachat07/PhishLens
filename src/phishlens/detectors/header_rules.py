@@ -167,30 +167,57 @@ class HeaderForensicsRulesEngine:
         if has_reply_to_mismatch:
             from_addr = identity.from_addresses[0]
             reply_addr = identity.reply_to_addresses[0]
-            findings.append(
-                HeaderFinding(
-                    finding_id="HDR-ID-002",
-                    category="IDENTITY",
-                    severity="MEDIUM",
-                    confidence="HIGH",
-                    title="Reply-To Domain Differs from From Domain",
-                    explanation=(
-                        f"Reply-To address ({reply_addr.address}) belongs to domain "
-                        f"'{reply_addr.domain}', which differs from the From domain "
-                        f"'{from_addr.domain}'. When a victim replies, correspondence will "
-                        "be diverted to a separate destination."
-                    ),
-                    limitations=(
-                        "Legitimate mailing lists, CRM platforms (e.g., Salesforce, Zendesk), "
-                        "and ticketing systems routinely configure external Reply-To addresses. "
-                        "This finding alone does not confirm malicious intent."
-                    ),
-                    evidence=[
-                        HeaderEvidence("From", from_addr.address),
-                        HeaderEvidence("Reply-To", reply_addr.address),
-                    ],
+            if identity.is_mailing_list:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="HDR-ID-002",
+                        category="IDENTITY",
+                        severity="LOW",
+                        confidence="MEDIUM",
+                        title="Reply-To Domain Differs from From Domain (Mailing List Detected)",
+                        explanation=(
+                            f"Reply-To address ({reply_addr.address}) belongs to domain "
+                            f"'{reply_addr.domain}', which differs from the From domain "
+                            f"'{from_addr.domain}'. Mailing list indicators were detected; "
+                            "external Reply-To routing is expected for lists and newsletters."
+                        ),
+                        limitations=(
+                            "Legitimate mailing lists, newsletters, CRM platforms, "
+                            "and ticketing systems routinely configure external Reply-To "
+                            "addresses. Mailing list headers mitigate suspicious intent."
+                        ),
+                        evidence=[
+                            HeaderEvidence("From", from_addr.address),
+                            HeaderEvidence("Reply-To", reply_addr.address),
+                            HeaderEvidence("Mailing-List", "true"),
+                        ],
+                    )
                 )
-            )
+            else:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="HDR-ID-002",
+                        category="IDENTITY",
+                        severity="MEDIUM",
+                        confidence="HIGH",
+                        title="Reply-To Domain Differs from From Domain",
+                        explanation=(
+                            f"Reply-To address ({reply_addr.address}) belongs to domain "
+                            f"'{reply_addr.domain}', which differs from the From domain "
+                            f"'{from_addr.domain}'. When a victim replies, correspondence will "
+                            "be diverted to a separate destination."
+                        ),
+                        limitations=(
+                            "Legitimate mailing lists, CRM platforms (e.g., Salesforce, Zendesk), "
+                            "and ticketing systems routinely configure external Reply-To "
+                            "addresses. This finding alone does not confirm malicious intent."
+                        ),
+                        evidence=[
+                            HeaderEvidence("From", from_addr.address),
+                            HeaderEvidence("Reply-To", reply_addr.address),
+                        ],
+                    )
+                )
 
         # Sender domain mismatch
         if identity.is_from_sender_mismatch and identity.from_addresses and identity.sender_address:
@@ -227,26 +254,35 @@ class HeaderForensicsRulesEngine:
         ):
             from_addr = identity.from_addresses[0]
             rp_addr = identity.return_path_address
+            rp_severity = "INFO" if identity.is_mailing_list else "LOW"
+            rp_evidence = [
+                HeaderEvidence("From", from_addr.address),
+                HeaderEvidence("Return-Path", rp_addr.address),
+            ]
+            if identity.is_mailing_list:
+                rp_evidence.append(HeaderEvidence("Mailing-List", "true"))
             findings.append(
                 HeaderFinding(
                     finding_id="HDR-ID-004",
                     category="IDENTITY",
-                    severity="LOW",
+                    severity=rp_severity,
                     confidence="HIGH",
                     title="Return-Path Envelope Domain Differs from From Header",
                     explanation=(
                         f"The SMTP envelope Return-Path domain '{rp_addr.domain}' differs from "
                         f"the visible From domain '{from_addr.domain}'."
+                        + (
+                            " (Mailing list infrastructure detected; bounce redirection standard.)"
+                            if identity.is_mailing_list
+                            else ""
+                        )
                     ),
                     limitations=(
                         "Envelope return-paths commonly point to bounce-handling domains operated "
                         "by third-party infrastructure. However, this causes DMARC SPF alignment "
                         "to fail unless DKIM signature alignment succeeds."
                     ),
-                    evidence=[
-                        HeaderEvidence("From", from_addr.address),
-                        HeaderEvidence("Return-Path", rp_addr.address),
-                    ],
+                    evidence=rp_evidence,
                 )
             )
 
@@ -337,17 +373,18 @@ class HeaderForensicsRulesEngine:
             anomaly_hops = [h for h in route.hops_chronological if h.is_timestamp_anomaly]
             for hop in anomaly_hops:
                 if hop.delay_seconds is not None and hop.delay_seconds < -60.0:
+                    sev = "MEDIUM" if hop.delay_seconds < -1800.0 else "LOW"
                     findings.append(
                         HeaderFinding(
                             finding_id="HDR-ROUTE-001",
                             category="ROUTING",
-                            severity="MEDIUM",
+                            severity=sev,
                             confidence="MEDIUM",
                             title="Negative Inter-Hop Transit Latency",
                             explanation=(
                                 f"Hop {hop.hop_index_chronological} recorded a timestamp earlier "
                                 f"than the preceding hop by {abs(hop.delay_seconds):.1f} seconds. "
-                                "This indicates either severe MTA clock drift or synthetic/forged "
+                                "This indicates either MTA clock drift or synthetic/forged "
                                 "Received header injection."
                             ),
                             limitations=(

@@ -14,12 +14,13 @@ from phishlens.auth.engine import AuthenticationEngine
 from phishlens.core.ingestion_service import IngestionService
 from phishlens.detectors.attachment_analyzer import AttachmentAnalyzer
 from phishlens.detectors.scoring_engine import DeterministicScoringEngine
-from phishlens.detectors.url_analyzer import URLAnalyzer
+from phishlens.detectors.url_analyzer import URLAnalysisReport, URLAnalyzer
 from phishlens.enrichment.base import BaseReputationProvider
 from phishlens.enrichment.models import ConsentRecord, ReputationReport
 from phishlens.enrichment.service import EnrichmentService
 from phishlens.parsers.header_forensics import HeaderForensicsAnalyzer
 from phishlens.parsers.hops import IPClassifier
+from phishlens.reporting.finding_model import AssessmentSummary, UnifiedFinding
 from phishlens.reporting.report_generator import InvestigationReport
 from phishlens.storage.database import InvestigationDatabase
 
@@ -153,3 +154,14 @@ class PhishLensEngine:
             self.database.save_investigation(report)
 
         return report
+
+    def analyze_urls(
+        self, raw_urls: List[str]
+    ) -> tuple[URLAnalysisReport, List[UnifiedFinding], AssessmentSummary]:
+        """
+        Execute standalone URL & domain investigation pipeline without email envelope.
+        Safe static analysis only: no network detonations or outbound HTTP requests.
+        """
+        url_report = self.url_analyzer.analyze_urls(raw_urls)
+        unified_findings, summary = self.scoring_engine.synthesize(url_report=url_report)
+        return url_report, unified_findings, summary

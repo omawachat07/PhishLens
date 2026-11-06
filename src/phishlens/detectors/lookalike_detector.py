@@ -189,13 +189,14 @@ class LookalikeDetector:
                     if part == brand_lower:
                         matched_brand_token = part
                         break
-                    elif (
-                        len(part) >= 3
-                        and damerau_levenshtein_distance(part, brand_lower)
-                        <= self.config.levenshtein_threshold
-                    ):
-                        matched_brand_token = part
-                        break
+                    # For brands >= 4 chars, allow 1 edit distance if with sensitive keyword
+                    elif len(brand_lower) >= 4 and len(part) >= 4:
+                        dist = damerau_levenshtein_distance(part, brand_lower)
+                        if dist <= 1 and any(
+                            p in combo_keywords for p in domain_parts if p != part
+                        ):
+                            matched_brand_token = part
+                            break
 
                 if matched_brand_token and candidate_domain != brand_lower:
                     other_parts = [p for p in domain_parts if p != matched_brand_token]

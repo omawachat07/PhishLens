@@ -19,6 +19,7 @@ from phishlens.core.models import (
     HeaderEvidence,
     HeaderFinding,
     HeaderForensicsReport,
+    IdentityAddress,
     MessageMetadata,
     ParsedEmail,
     RouteAnalysis,
@@ -51,15 +52,40 @@ def _make_dummy_email() -> ParsedEmail:
 
 
 def test_scoring_clean_email():
-    """Verify clean email produces LIKELY_LEGITIMATE (and NEVER 'SAFE')."""
+    """Verify clean email with positive auth produces LIKELY_LEGITIMATE (and NEVER 'SAFE')."""
     engine = DeterministicScoringEngine()
-    unified, summary = engine.synthesize()
+    from_addr = IdentityAddress(address="user@example.com", domain="example.com")
+    header_report = HeaderForensicsReport(
+        route_analysis=RouteAnalysis(),
+        sender_identity=SenderIdentityAnalysis(from_addresses=[from_addr]),
+        auth_headers=[],
+        all_ips=[],
+        findings=[],
+    )
+    auth_report = AuthenticationReport(
+        spf=SPFResult(status="pass", relevant_domain="example.com"),
+        dmarc=DMARCResult(status="pass", policy="reject"),
+    )
+    unified, summary = engine.synthesize(
+        header_report=header_report,
+        auth_report=auth_report,
+    )
 
     assert len(unified) == 0
     assert summary.risk_score == 0.0
     assert summary.verdict == AssessmentVerdict.LIKELY_LEGITIMATE
     # Explicitly verify the word "SAFE" is not used as verdict
     assert "SAFE" not in summary.verdict.value
+
+
+def test_scoring_zero_findings_unauthenticated_inconclusive():
+    """Verify zero findings without positive cryptographic authentication yields INCONCLUSIVE."""
+    engine = DeterministicScoringEngine()
+    unified, summary = engine.synthesize()
+
+    assert len(unified) == 0
+    assert summary.risk_score == 0.0
+    assert summary.verdict == AssessmentVerdict.INCONCLUSIVE
 
 
 def test_scoring_critical_phishing_email():

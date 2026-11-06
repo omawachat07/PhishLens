@@ -20,26 +20,26 @@ from phishlens.ui.views.settings import render_settings
 def test_verdict_pill_rendering():
     """Verify verdict pills render correct CSS styling and text."""
     phish_html = render_verdict_pill("LIKELY_PHISHING")
-    assert "#dc2626" in phish_html
+    assert "#FB7185" in phish_html
     assert "LIKELY_PHISHING" in phish_html
 
     susp_html = render_verdict_pill("SUSPICIOUS")
-    assert "#ea580c" in susp_html
+    assert "#FBBF24" in susp_html
 
     legit_html = render_verdict_pill("LIKELY_LEGITIMATE")
-    assert "#16a34a" in legit_html
+    assert "#34D399" in legit_html
 
 
 def test_severity_pill_rendering():
     """Verify severity badge color mappings."""
     crit_html = render_severity_pill("CRITICAL")
-    assert "#ef4444" in crit_html
+    assert "#FB7185" in crit_html
 
     high_html = render_severity_pill("HIGH")
-    assert "#f97316" in high_html
+    assert "#F472B6" in high_html
 
     info_html = render_severity_pill("INFO")
-    assert "#64748b" in info_html
+    assert "#94A3B8" in info_html
 
 
 def test_metric_card_sanitization():

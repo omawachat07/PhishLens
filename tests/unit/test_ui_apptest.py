@@ -59,10 +59,10 @@ def test_ui_navigation():
     at = _init_test_app()
     assert len(at.sidebar.radio) >= 1
 
-    # Navigate to New Analysis
-    at.sidebar.radio[0].set_value("New Analysis").run()
+    # Navigate to Email Investigation
+    at.sidebar.radio[0].set_value("Email Investigation").run()
     assert not at.exception
-    assert any("New Email Investigation" in t.value for t in at.title)
+    assert any("Email Investigation Workbench" in t.value for t in at.title)
 
     # Navigate to Platform Diagnostics
     at.sidebar.radio[0].set_value("Platform Diagnostics").run()
@@ -73,7 +73,7 @@ def test_ui_navigation():
 def test_ui_empty_submission_validation():
     """Verify clicking Execute without input displays an error."""
     at = _init_test_app()
-    at.sidebar.radio[0].set_value("New Analysis").run()
+    at.sidebar.radio[0].set_value("Email Investigation").run()
 
     # Find the execute button and click without payload
     exec_button = next(b for b in at.button if "Execute Forensic Investigation" in b.label)
@@ -87,7 +87,7 @@ def test_ui_empty_submission_validation():
 def test_ui_reputation_consent_controls():
     """Verify reputation consent disclosures and category checkboxes toggle correctly."""
     at = _init_test_app()
-    at.sidebar.radio[0].set_value("New Analysis").run()
+    at.sidebar.radio[0].set_value("Email Investigation").run()
 
     # First disable offline mode so consent checkbox becomes enabled
     offline_box = next(c for c in at.checkbox if "Offline Mode" in c.label)
@@ -110,7 +110,7 @@ def test_ui_analysis_pipeline_and_deep_dive():
         sample_raw = f.read().decode("utf-8")
 
     at = _init_test_app()
-    at.sidebar.radio[0].set_value("New Analysis").run()
+    at.sidebar.radio[0].set_value("Email Investigation").run()
 
     # Paste email into text area
     text_area = at.text_area[0]
@@ -129,13 +129,13 @@ def test_ui_analysis_pipeline_and_deep_dive():
     # Navigate to Investigation Deep-Dive
     at.sidebar.radio[0].set_value("Investigation Deep-Dive").run()
     assert not at.exception
-    assert any("Case Investigation Deep-Dive" in t.value for t in at.title)
+    assert any("Investigation Deep-Dive" in t.value for t in at.title)
 
     # Verify deep-dive subheaders and findings render
     subheaders = [s.value for s in at.subheader]
     assert any("Email Authentication Diagnostics" in s for s in subheaders)
-    assert any("URL & Domain Intelligence" in s for s in subheaders)
-    assert any("Detailed Forensic Findings" in s for s in subheaders)
+    assert any("URLs & Domain Intelligence" in s for s in subheaders)
+    assert any("Discovered Forensic Findings" in s for s in subheaders)
 
     # Verify download buttons exist for report export
     download_buttons = at.download_button
@@ -148,7 +148,7 @@ def test_ui_history_view():
         sample_raw = f.read().decode("utf-8")
 
     at = _init_test_app()
-    at.sidebar.radio[0].set_value("New Analysis").run()
+    at.sidebar.radio[0].set_value("Email Investigation").run()
     at.text_area[0].input(sample_raw)
     next(b for b in at.button if "Execute Forensic Investigation" in b.label).click().run()
 
@@ -157,7 +157,7 @@ def test_ui_history_view():
     # Navigate to Case History
     at.sidebar.radio[0].set_value("Case History").run()
     assert not at.exception
-    assert any("Investigation Case History" in t.value for t in at.title)
+    assert any("Case Repository & Audit History" in t.value for t in at.title)
 
     # Check that recorded case ID is present in the dataframe
     assert len(at.dataframe) >= 1
@@ -168,7 +168,7 @@ def test_ui_history_view():
 def test_ui_malformed_input_handling():
     """Verify malformed input without headers completes gracefully without UI crashes."""
     at = _init_test_app()
-    at.sidebar.radio[0].set_value("New Analysis").run()
+    at.sidebar.radio[0].set_value("Email Investigation").run()
 
     at.text_area[0].input("Non-email arbitrary plain text\nLine 2 without RFC 5322 headers.")
     exec_button = next(b for b in at.button if "Execute Forensic Investigation" in b.label)
@@ -195,7 +195,7 @@ def test_ui_persistence_across_database_reopen(tmp_path):
     at1.session_state["db"] = disk_db
     at1.session_state["engine"] = engine
     at1.run()
-    at1.sidebar.radio[0].set_value("New Analysis").run()
+    at1.sidebar.radio[0].set_value("Email Investigation").run()
     at1.text_area[0].input(sample_raw)
     next(b for b in at1.button if "Execute Forensic Investigation" in b.label).click().run()
     case_id = at1.session_state["active_case_id"]

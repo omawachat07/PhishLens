@@ -76,6 +76,16 @@ class SenderIdentityAnalyzer:
         # 5. Multiple From addresses
         has_multiple_from = len(from_addrs) > 1
 
+        # 6. Mailing List Indicators
+        prec_val = headers.get("Precedence")
+        is_mailing_list = bool(
+            headers.get("List-Id")
+            or headers.get("List-Unsubscribe")
+            or headers.get("List-Post")
+            or headers.get("Mailing-List")
+            or (prec_val is not None and prec_val.lower() in ("list", "bulk"))
+        )
+
         notes: List[str] = []
         if is_from_reply_to_mismatch:
             notes.append("Reply-To domain differs from From domain (common in reply diversion).")
@@ -87,6 +97,10 @@ class SenderIdentityAnalyzer:
             notes.append("Display Name contains an embedded email address differing from sender.")
         if has_multiple_from:
             notes.append("RFC 5322 violation: Multiple From addresses without a Sender header.")
+        if is_mailing_list:
+            notes.append(
+                "Mailing list / bulk sender headers detected (List-Id/List-Unsubscribe/Precedence)."
+            )
 
         return SenderIdentityAnalysis(
             from_addresses=from_addrs,
@@ -100,6 +114,7 @@ class SenderIdentityAnalyzer:
             is_from_return_path_mismatch=is_from_return_path_mismatch,
             is_display_name_spoofed=is_display_name_spoofed,
             has_multiple_from=has_multiple_from,
+            is_mailing_list=is_mailing_list,
             notes=notes,
         )
 

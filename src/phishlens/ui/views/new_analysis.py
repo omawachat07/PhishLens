@@ -1,5 +1,5 @@
 """
-New Analysis Workbench View (Milestone M9).
+Email Investigation Workbench View (Milestone M9).
 """
 
 from typing import Optional
@@ -9,11 +9,16 @@ import streamlit as st
 from phishlens.core.orchestrator import PhishLensEngine
 from phishlens.enrichment.models import ConsentRecord, ReputationQueryType
 from phishlens.storage.database import InvestigationDatabase
+from phishlens.ui.components import (
+    render_top_bar,
+)
 
 
 def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> None:
     """Render email ingestion, configuration, and analysis workbench."""
-    st.title("🔬 New Email Investigation")
+    render_top_bar("Email Investigation")
+
+    st.title("🔬 Email Investigation Workbench")
     st.caption("Upload or paste raw RFC 5322 message bytes for deterministic forensic evaluation.")
 
     tab_upload, tab_paste = st.tabs(["📁 Upload .eml File", "📝 Paste Raw Email Text"])
@@ -22,9 +27,9 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
 
     with tab_upload:
         uploaded_file = st.file_uploader(
-            "Select an RFC 5322 (.eml or .msg) email file:",
+            "Select an RFC 5322 (.eml, .txt, or .msg) email file:",
             type=["eml", "txt", "msg"],
-            help="Files are analyzed in-memory without shell execution or remote file detonation.",
+            help="Files are analyzed strictly in-memory without shell execution or remote file detonation.",
         )
         if uploaded_file is not None:
             raw_payload = uploaded_file.read()
@@ -33,8 +38,8 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
     with tab_paste:
         pasted_text = st.text_area(
             "Paste raw message headers and body:",
-            height=250,
-            placeholder="From: sender@example.com\nTo: victim@example.com\nSubject: Test\n\nBody...",
+            height=240,
+            placeholder="From: support@example.com\nTo: user@example.com\nSubject: Account Verification\n\nDear Customer...",
         )
         if pasted_text.strip() and raw_payload is None:
             raw_payload = pasted_text.encode("utf-8")
@@ -47,7 +52,7 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
         offline_toggle = st.checkbox(
             "🔒 Force Strict Offline Mode",
             value=engine.offline_mode,
-            help="Substitutes all live DNS lookups with synthetic records and blocks all external queries.",
+            help="Substitutes all live DNS lookups with synthetic records and blocks all external network queries.",
         )
     with col2:
         consent_toggle = st.checkbox(
@@ -93,7 +98,7 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
             return
 
         with st.spinner(
-            "Executing forensic pipeline across headers, authentication, URLs, and attachments..."
+            "Executing defensive forensic pipeline across headers, authentication, URLs, and attachments..."
         ):
             consent = (
                 ConsentRecord(
@@ -114,7 +119,7 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
                 st.session_state["active_case_id"] = report.case_id
                 st.session_state["nav"] = "Investigation Deep-Dive"
                 st.success(
-                    f"Analysis complete: Case `{report.case_id}` created with verdict `{report.summary.verdict.value}`!"
+                    f"Investigation complete: Case `{report.case_id}` created with verdict `{report.summary.verdict.value}`!"
                 )
                 st.rerun()
             except Exception as e:

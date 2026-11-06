@@ -26,7 +26,7 @@ from phishlens.core.url_models import (
 )
 from phishlens.detectors.domain_intelligence import DomainIntelligenceEngine
 from phishlens.detectors.lookalike_detector import LookalikeDetector
-from phishlens.parsers.url_extractor import URLExtractor
+from phishlens.parsers.url_extractor import URLExtractor, normalize_defanged_url
 from phishlens.parsers.url_parser import SafeURLParser
 
 
@@ -65,12 +65,22 @@ class URLAnalyzer:
 
     def analyze_urls(self, raw_urls: List[str]) -> URLAnalysisReport:
         """
-        Analyze a pre-extracted list of raw URL strings.
+        Analyze a pre-extracted list of raw URL strings, normalizing defanged URLs.
         """
-        extracted = [
-            ExtractedURL(raw_url=u, source_location="direct_input", normalized_url=u)
-            for u in raw_urls
-        ]
+        extracted: List[ExtractedURL] = []
+        for u in raw_urls:
+            u_clean = u.strip()
+            if not u_clean:
+                continue
+            norm, is_def = normalize_defanged_url(u_clean)
+            extracted.append(
+                ExtractedURL(
+                    raw_url=u_clean,
+                    source_location="direct_input",
+                    is_defanged=is_def,
+                    normalized_url=norm,
+                )
+            )
         return self._process_extracted_urls(extracted)
 
     def _process_extracted_urls(self, extracted_list: List[ExtractedURL]) -> URLAnalysisReport:
@@ -549,5 +559,56 @@ class URLAnalyzer:
                         )
                 except (ValueError, KeyError):
                     pass
+
+        # 14. Unencrypted Cleartext HTTP Credential/Login Transmission Path
+        path_lower = (parsed.path or "").lower()
+        query_lower = (parsed.query or "").lower()
+        cred_keywords = (
+            "/login",
+            "/signin",
+            "/auth",
+            "/verify",
+            "/account",
+            "/password",
+            "/credential",
+            "/banking",
+            "/security",
+            "/update",
+            "/session",
+            "login.php",
+            "signin.php",
+            "auth.php",
+            "verify.php",
+        )
+        has_cred_path = any(kw in path_lower for kw in cred_keywords) or any(
+            f"action={kw}" in query_lower or f"dest={kw}" in query_lower
+            for kw in ("login", "signin", "auth", "verify", "password")
+        )
+        if parsed.scheme == "http" and has_cred_path:
+            findings.append(
+                URLFinding(
+                    finding_id="URL-CRED-PATH-001",
+                    category="CREDENTIAL_RISK",
+                    severity="HIGH",
+                    confidence="HIGH",
+                    title="Unencrypted Cleartext HTTP Credential/Login Path",
+                    explanation=(
+                        f"URL routes sensitive credential/authentication keywords over unencrypted "
+                        f"cleartext HTTP (path: '{parsed.path}'). Modern legitimate authentication "
+                        "strictly requires TLS/HTTPS."
+                    ),
+                    limitations="Evaluated purely on static URL structure and path keywords.",
+                    evidence=[
+                        {
+                            "scheme": parsed.scheme,
+                            "path": parsed.path,
+                            "query": parsed.query,
+                            "destination_host": parsed.hostname,
+                        }
+                    ],
+                    defanged_url=defanged,
+                    source_location=loc,
+                )
+            )
 
         return findings
