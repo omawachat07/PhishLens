@@ -213,3 +213,21 @@ def test_ui_persistence_across_database_reopen(tmp_path):
     assert not at2.exception
     assert len(at2.dataframe) >= 1
     assert case_id in at2.dataframe[0].value["Case ID"].values
+
+
+def test_ui_detection_lab_navigation_and_replay():
+    """Verify navigating to Detection Engineering Lab and running evaluation."""
+    at = _init_test_app()
+    at.sidebar.radio[0].set_value("Detection Engineering Lab").run()
+    assert not at.exception
+    assert any("Email Threat Detection Engineering Lab" in t.value for t in at.title)
+
+    # Confirm rule catalog subheaders
+    assert any("Email Threat Detection Rule Catalog" in s.value for s in at.subheader)
+
+    # Click replay button
+    replay_button = next((b for b in at.button if "Execute Replay Evaluation" in b.label), None)
+    if replay_button:
+        replay_button.click().run()
+        assert not at.exception
+        assert any("Replay complete" in s.value for s in at.success)

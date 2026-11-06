@@ -308,6 +308,38 @@ def render_auth_status_pill(status: Optional[str]) -> str:
     )
 
 
+def render_rule_status_pill(status: str) -> str:
+    """Return styled HTML pill for detection rule lifecycle status."""
+    s_clean = html.escape(str(status).upper())
+    if s_clean == "ACTIVE":
+        bg = "rgba(52, 211, 153, 0.15)"
+        border = "#34D399"
+        fg = "#34D399"
+        icon = "🟢"
+    elif s_clean == "TESTING":
+        bg = "rgba(56, 189, 248, 0.15)"
+        border = "#38BDF8"
+        fg = "#38BDF8"
+        icon = "🧪"
+    elif s_clean == "DRAFT":
+        bg = "rgba(251, 191, 36, 0.15)"
+        border = "#FBBF24"
+        fg = "#FBBF24"
+        icon = "📝"
+    else:  # DISABLED
+        bg = "rgba(148, 163, 184, 0.15)"
+        border = "#94A3B8"
+        fg = "#94A3B8"
+        icon = "⚪"
+
+    return (
+        f'<span style="display: inline-flex; align-items: center; background-color: {bg}; '
+        f"border: 1px solid {border}; color: {fg}; padding: 2px 8px; border-radius: 4px; "
+        f'font-weight: 700; font-size: 0.72rem; letter-spacing: 0.5px;">'
+        f'<span style="margin-right: 4px;">{icon}</span>{s_clean}</span>'
+    )
+
+
 def render_metric_card(
     title: str,
     value: Any,
