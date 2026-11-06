@@ -7,7 +7,7 @@ not a SIEM, general IOC platform, URL crawler, or endpoint detection engine.
 from dataclasses import asdict, dataclass
 from email.utils import parseaddr
 import re
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Optional
 from urllib.parse import urlsplit
 
 
@@ -255,7 +255,7 @@ class EmailDetectionEngine:
         body = " ".join(body_text).lower()
         credential_language = bool(
             re.search(
-                r"\\b(verify your password|confirm your account|update your credentials|"
+                r"\b(verify your password|confirm your account|update your credentials|"
                 r"password expires|validate your account|sign in to verify)\\b",
                 body,
             )
