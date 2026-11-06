@@ -11,20 +11,50 @@
 ▄████▀       ▄███    ███▄  █▀    ▄████████▀   ▄███    ███▄    ██████████   ▀██████▀  
 ```
 
-> **A local-first email security investigation platform for phishing analysis, email authentication forensics, URL and domain intelligence, safe attachment inspection, and explainable SOC reporting.**  
-> *Project Number: 03 | Category: Defensive Cybersecurity Operations & Threat Analysis*
+> **Analyze suspicious emails. Engineer better detections. Validate decisions. Guide response.**  
+> *Career Target: Blue Team / Security Operations Engineer*  
+> *Product Category: Email Threat Detection Engineering & Response Workbench*
 
 ---
 
 ## 1. Executive Summary
 
-**PhishLens** is a defensive cybersecurity email investigation platform engineered to inspect, authenticate, and dissect suspicious messages in a safe, air-gapped sandbox. Built for Security Operations Center (SOC) tier-1/tier-2 analysts and Digital Forensics & Incident Response (DFIR) specialists, PhishLens delivers transparent, evidence-linked phishing evaluations without exposing internal analysts or infrastructure to payload execution or external data leakage.
+**PhishLens** is a defensive cybersecurity email threat detection engineering and SOC investigation workbench. Engineered for Security Operations Center (SOC) Tier-1/Tier-2 analysts and detection engineers, PhishLens inspects, authenticates, and dissects suspicious inbound messages in a safe, offline-first containment sandbox with zero active payload or URL execution.
 
-Unlike opaque machine learning filters, every verdict and risk score computed by PhishLens is backed by an auditable chain of evidence—correlating RFC 5322 header anomalies, independent cryptographic SPF/DKIM/DMARC/ARC verification, hop routing latency, combosquatting/homoglyph domain intelligence, static archive inspection, and consent-gated threat reputation.
+Unlike opaque black-box machine learning filters, every verdict and risk score computed by PhishLens is backed by an auditable 6-element decision dossier—correlating RFC 5322 header anomalies, independent 4-protocol cryptographic authentication (SPF, DKIM, DMARC, ARC), hop transit latency, lookalike domain intelligence, bounded attachment triage, and versioned detection rules.
 
 ---
 
-## 2. Problem Statement
+## 2. Portfolio Architecture & Demarcation Boundaries
+
+PhishLens is a dedicated component of a 9-project enterprise cybersecurity portfolio. To maintain technical depth and avoid architectural sprawl, each repository enforces strict operational boundaries (see [PORTFOLIO_BOUNDARIES.md](docs/PORTFOLIO_BOUNDARIES.md)):
+
+| Sister Project | Operational Domain | Boundary with PhishLens |
+| :--- | :--- | :--- |
+| **TraceProof** | Windows Host Telemetry & ATT&CK | TraceProof owns host process trees and registry; PhishLens strictly owns the email perimeter. |
+| **CaseTrace** | Digital Forensics & Integrity | CaseTrace manages courtroom chain-of-custody vaults; PhishLens exports cryptographic SHA-256 evidence records. |
+| **IntelGraph** | Threat Intelligence Graph | IntelGraph owns IOC aging and STIX 2.1 lifecycle; PhishLens exports normalized email observables via [INTELGRAPH_HANDOFF.md](docs/INTELGRAPH_HANDOFF.md). |
+| **BinaryScope** | Malware Reverse Engineering | BinaryScope decompiles PE/ELF binaries; PhishLens performs only static attachment metadata triage via [BINARYSCOPE_HANDOFF.md](docs/BINARYSCOPE_HANDOFF.md). |
+
+### Explicitly Prohibited Capabilities
+PhishLens is **NOT** a general SIEM, **NOT** a host endpoint agent, **NOT** a digital forensics courtroom vault, **NOT** an active URL crawler / detonation sandbox, and **NOT** an unconfirmed automated SOAR deletion tool.
+
+---
+
+## 3. Signature Differentiator: Email Detection Engineering Lab
+
+PhishLens features a dedicated **Detection Engineering Lab** enabling defensive engineers to author, benchmark, and version email threat detection rules:
+
+- **20 Versioned Production Rules**: Covering 10 email attack families (Display-Name Spoofing, Reply-To Diversion, Combosquatting Lookalikes, Typosquatting, Deceptive Anchors, IP Literals, Double Extensions, Macro Documents, Transit Anomaly, BEC Wire Fraud).
+- **Dual Evaluation Corpora**:
+  - *Synthetic Regression Corpus ($N=20$)*: 10 synthetic attack scenarios vs 10 verified benign business formats.
+  - *Independent SpamAssassin Held-Out Corpus ($N=50$)*: 25 authentic phishing vs 25 authentic benign emails from the Apache SpamAssassin public benchmark.
+- **Empirical Confusion Matrix & Denominators**: True Positives, True Negatives, False Positives, False Negatives, Inconclusive cases, Precision, Recall, F1, Specificity, FPR, and Decision Coverage with real measured denominators ($N$).
+- **Transparent Root-Cause Investigation**: Deep-dive triage tabs for false positives, false negatives, and conservative offline inconclusive cases.
+
+---
+
+## 4. Problem Statement
 
 Email remains the predominant entry vector for cyberattacks, encompassing credential theft, ransomware delivery, business email compromise (BEC), and supply chain fraud. Security analysts routinely face:
 1. **Opaque verdicts**: Upstream email gateways output binary "SPAM/HAM" tags without explaining transit anomalies, authentication bypasses, or lookalike heuristics.

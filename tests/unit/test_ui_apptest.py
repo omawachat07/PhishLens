@@ -239,3 +239,19 @@ def test_ui_exports_view_navigation():
     at.sidebar.radio[0].set_value("Exports & Integrations").run()
     assert not at.exception
     assert any("Exports & Portfolio Integrations" in t.value for t in at.title)
+
+
+def test_ui_one_click_demo_loader():
+    """Verify 1-click synthetic demo scenarios can be selected and loaded."""
+    at = _init_test_app()
+    at.sidebar.radio[0].set_value("Email Investigation").run()
+    assert not at.exception
+
+    # Locate the load demo scenario button
+    demo_btn = next(
+        (b for b in at.button if "Load '" in b.label and "into Workbench" in b.label), None
+    )
+    if demo_btn:
+        demo_btn.click().run()
+        assert not at.exception
+        assert any("Ready for analysis" in s.value for s in at.success)

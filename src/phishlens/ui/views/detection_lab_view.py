@@ -93,26 +93,22 @@ def render_detection_lab() -> None:
             if sel_sev != "All Severities" and r.severity.value != sel_sev:
                 continue
             if search_query:
-                haystack = (
-                    f"{r.rule_id} {r.name} {r.mitre_attack_id} {r.description}"
-                ).lower()
+                haystack = (f"{r.rule_id} {r.name} {r.mitre_attack_id} {r.description}").lower()
                 if search_query not in haystack:
                     continue
             filtered_rules.append(r)
 
-        st.markdown(
-            f"**Displaying {len(filtered_rules)} of {len(catalog)} rules in catalog:**"
-        )
+        st.markdown(f"**Displaying {len(filtered_rules)} of {len(catalog)} rules in catalog:**")
 
         for rule in filtered_rules:
             mitre_badge = (
                 f'<span style="background-color: rgba(56, 189, 248, 0.12); color: #38BDF8; '
-                f'border: 1px solid #38BDF8; padding: 2px 8px; border-radius: 4px; font-weight: 700; '
+                f"border: 1px solid #38BDF8; padding: 2px 8px; border-radius: 4px; font-weight: 700; "
                 f'font-size: 0.72rem;">ATT&CK: {html.escape(rule.mitre_attack_id or "N/A")}</span>'
             )
             version_badge = (
                 f'<span style="background-color: rgba(167, 139, 250, 0.12); color: #A78BFA; '
-                f'border: 1px solid #A78BFA; padding: 2px 8px; border-radius: 4px; font-weight: 700; '
+                f"border: 1px solid #A78BFA; padding: 2px 8px; border-radius: 4px; font-weight: 700; "
                 f'font-size: 0.72rem;">v{html.escape(rule.version)}</span>'
             )
 
@@ -180,9 +176,7 @@ def render_detection_lab() -> None:
                 index=0,
             )
             d_type = (
-                "synthetic_regression"
-                if "Synthetic" in dataset_choice
-                else "independent_held_out"
+                "synthetic_regression" if "Synthetic" in dataset_choice else "independent_held_out"
             )
 
         with r_col2:
@@ -191,9 +185,7 @@ def render_detection_lab() -> None:
                 options=["ACTIVE Rules Only (Production)", "ACTIVE + TESTING Rules (Staging)"],
                 index=1,
             )
-            filter_st = (
-                RuleLifecycleStatus.ACTIVE if "ACTIVE Rules Only" in status_filter else None
-            )
+            filter_st = RuleLifecycleStatus.ACTIVE if "ACTIVE Rules Only" in status_filter else None
 
         if st.button("🚀 Execute Replay Evaluation", type="primary", use_container_width=True):
             with st.spinner(f"Replaying detection engine across {dataset_choice}..."):
@@ -292,7 +284,9 @@ def render_detection_lab() -> None:
         with cm_cols[2]:
             st.metric("False Positives (FP)", cm.false_positives, help="Benign flagged as threat")
         with cm_cols[3]:
-            st.metric("False Negatives (FN)", cm.false_negatives, help="Phishing missed as legitimate")
+            st.metric(
+                "False Negatives (FN)", cm.false_negatives, help="Phishing missed as legitimate"
+            )
         with cm_cols[4]:
             inc_tot = cm.inconclusive_phish + cm.inconclusive_benign
             st.metric(
@@ -351,25 +345,37 @@ def render_detection_lab() -> None:
 
         with fp_tab:
             if not active_res.false_positives:
-                st.success("Zero False Positives recorded in this evaluation run! Benign traffic cleanly separated.")
+                st.success(
+                    "Zero False Positives recorded in this evaluation run! Benign traffic cleanly separated."
+                )
             else:
                 for idx, fp in enumerate(active_res.false_positives):
-                    with st.expander(f"FP #{idx + 1}: {fp.get('sample_name')} — Verdict: {fp.get('verdict')}"):
+                    with st.expander(
+                        f"FP #{idx + 1}: {fp.get('sample_name')} — Verdict: {fp.get('verdict')}"
+                    ):
                         st.markdown(f"**Root Cause:** {fp.get('root_cause')}")
                         st.markdown(f"**Risk Score:** `{fp.get('risk_score')}`")
                         st.markdown(f"**Triggered Rules:** `{fp.get('triggered_rules')}`")
-                        st.caption("Analyst Recommendation: Review threshold weights or add domain allowlist exception.")
+                        st.caption(
+                            "Analyst Recommendation: Review threshold weights or add domain allowlist exception."
+                        )
 
         with fn_tab:
             if not active_res.false_negatives:
-                st.success("Zero False Negatives recorded! No phishing sample was misclassified as LIKELY_LEGITIMATE.")
+                st.success(
+                    "Zero False Negatives recorded! No phishing sample was misclassified as LIKELY_LEGITIMATE."
+                )
             else:
                 for idx, fn in enumerate(active_res.false_negatives):
-                    with st.expander(f"FN #{idx + 1}: {fn.get('sample_name')} — Verdict: {fn.get('verdict')}"):
+                    with st.expander(
+                        f"FN #{idx + 1}: {fn.get('sample_name')} — Verdict: {fn.get('verdict')}"
+                    ):
                         st.markdown(f"**Root Cause:** {fn.get('root_cause')}")
                         st.markdown(f"**Risk Score:** `{fn.get('risk_score')}`")
                         st.markdown(f"**Triggered Rules:** `{fn.get('triggered_rules')}`")
-                        st.caption("Analyst Recommendation: Add rule targeting this evasion signature.")
+                        st.caption(
+                            "Analyst Recommendation: Add rule targeting this evasion signature."
+                        )
 
         with inc_tab:
             st.markdown(
@@ -399,7 +405,9 @@ def render_detection_lab() -> None:
     # ---------------------------------------------------------
     with tab_history:
         st.subheader("Detection Rule Versioning & Revision Audit")
-        st.caption("Immutable changelogs and version progression for detection engineering governance.")
+        st.caption(
+            "Immutable changelogs and version progression for detection engineering governance."
+        )
 
         history_rows: List[Dict[str, Any]] = []
         for r in catalog:

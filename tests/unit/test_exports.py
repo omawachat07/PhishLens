@@ -25,16 +25,16 @@ def _create_sample_report():
         b"Message-ID: <123456@micros0ft-verify.com>\r\n"
         b"Received: from mail.micros0ft-verify.com ([198.51.100.24]) "
         b"by mx.example.org with ESMTP; Fri, 07 Nov 2026 01:00:01 +0000\r\n"
-        b"Content-Type: multipart/mixed; boundary=\"BOUNDARY\"\r\n"
+        b'Content-Type: multipart/mixed; boundary="BOUNDARY"\r\n'
         b"\r\n"
         b"--BOUNDARY\r\n"
         b"Content-Type: text/html\r\n"
         b"\r\n"
         b"<html><body>Please verify at "
-        b"<a href=\"https://micros0ft-verify.com/login\">Verify Now</a></body></html>\r\n"
+        b'<a href="https://micros0ft-verify.com/login">Verify Now</a></body></html>\r\n'
         b"--BOUNDARY\r\n"
-        b"Content-Type: application/pdf; name=\"invoice.pdf.exe\"\r\n"
-        b"Content-Disposition: attachment; filename=\"invoice.pdf.exe\"\r\n"
+        b'Content-Type: application/pdf; name="invoice.pdf.exe"\r\n'
+        b'Content-Disposition: attachment; filename="invoice.pdf.exe"\r\n'
         b"Content-Transfer-Encoding: base64\r\n"
         b"\r\n"
         b"TVqQAAMAAAAEAAAA//8AALgAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\r\n"

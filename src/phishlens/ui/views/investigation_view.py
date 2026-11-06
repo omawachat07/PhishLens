@@ -263,11 +263,34 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
                     delay_val = h.get("delay_seconds")
                     delay_str = f"{delay_val:.1f}s" if delay_val is not None else "-"
                     peer_ip = str(h.get("from_tcp_peer_ip") or h.get("from_claimed_ip") or "")
-                    is_internal = (
-                        peer_ip.startswith(("10.", "192.168.", "127.", "172.16.", "172.17.", "172.18.", "172.19.", "172.20.", "172.21.", "172.22.", "172.23.", "172.24.", "172.25.", "172.26.", "172.27.", "172.28.", "172.29.", "172.30.", "172.31."))
-                        or peer_ip in ("::1", "localhost")
+                    is_internal = peer_ip.startswith(
+                        (
+                            "10.",
+                            "192.168.",
+                            "127.",
+                            "172.16.",
+                            "172.17.",
+                            "172.18.",
+                            "172.19.",
+                            "172.20.",
+                            "172.21.",
+                            "172.22.",
+                            "172.23.",
+                            "172.24.",
+                            "172.25.",
+                            "172.26.",
+                            "172.27.",
+                            "172.28.",
+                            "172.29.",
+                            "172.30.",
+                            "172.31.",
+                        )
+                    ) or peer_ip in ("::1", "localhost")
+                    boundary = (
+                        "Internal (LAN/Edge)"
+                        if is_internal
+                        else ("External (WAN)" if peer_ip else "Unknown")
                     )
-                    boundary = "Internal (LAN/Edge)" if is_internal else ("External (WAN)" if peer_ip else "Unknown")
                     hop_rows.append(
                         {
                             "Hop #": h.get("hop_index_physical"),
@@ -397,7 +420,9 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
 
             # DKIM Card
             with c2:
-                dkim_imp = AuthenticationStatus.from_protocol_result(dkim_status).analyst_implication
+                dkim_imp = AuthenticationStatus.from_protocol_result(
+                    dkim_status
+                ).analyst_implication
                 st.markdown(
                     f"""
                     <div class="soc-card" style="min-height: 290px;">
@@ -418,7 +443,9 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
 
             # DMARC Card
             with c3:
-                dmarc_imp = AuthenticationStatus.from_protocol_result(dmarc_status).analyst_implication
+                dmarc_imp = AuthenticationStatus.from_protocol_result(
+                    dmarc_status
+                ).analyst_implication
                 st.markdown(
                     f"""
                     <div class="soc-card" style="min-height: 290px;">
@@ -450,7 +477,7 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
                         <div style="font-size: 0.76rem; color: #94A3B8;">Chain Length:</div>
                         <div style="font-size: 1.1rem; font-weight: 700; color: #F8FAFC;">{arc.get("chain_length", 0)} Hop(s)</div>
                         <div style="font-size: 0.76rem; color: #94A3B8; margin-top: 8px;">Chain Complete:</div>
-                        <code>{'YES' if arc.get('is_chain_complete') else 'NO'}</code>
+                        <code>{"YES" if arc.get("is_chain_complete") else "NO"}</code>
                         <div style="font-size: 0.76rem; color: #94A3B8; margin-top: 8px;">Analyst Implication:</div>
                         <div style="font-size: 0.72rem; color: #CBD5E1; line-height: 1.35;">{html.escape(arc_imp)}</div>
                     </div>
@@ -699,7 +726,9 @@ def render_investigation_view(db: InvestigationDatabase) -> None:
 
         st.markdown("---")
         st.subheader("Portfolio Interoperability & Handoff Packages")
-        st.caption("Structured JSON exports designed for sister portfolio tools and SIEM ticketing.")
+        st.caption(
+            "Structured JSON exports designed for sister portfolio tools and SIEM ticketing."
+        )
 
         p_col1, p_col2, p_col3 = st.columns(3)
         with p_col1:
