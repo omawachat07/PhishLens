@@ -13,6 +13,7 @@ from phishlens.auth.dns_resolver import BaseDNSResolver, MockDNSResolver
 from phishlens.auth.engine import AuthenticationEngine
 from phishlens.core.ingestion_service import IngestionService
 from phishlens.detectors.attachment_analyzer import AttachmentAnalyzer
+from phishlens.detectors.email_rule_lab import EmailDetectionEngine
 from phishlens.detectors.scoring_engine import DeterministicScoringEngine
 from phishlens.detectors.url_analyzer import URLAnalyzer
 from phishlens.enrichment.base import BaseReputationProvider
@@ -70,6 +71,7 @@ class PhishLensEngine:
 
         # Detection, scoring and verdict synthesis (M7)
         self.scoring_engine = DeterministicScoringEngine()
+        self.email_detection_engine = EmailDetectionEngine()
 
         # Persistence (M8)
         self.database = database or InvestigationDatabase()
@@ -126,16 +128,22 @@ class PhishLensEngine:
                 ip_addresses=public_ips,
             )
 
-        # Step 7: Deterministic Scoring & Assessment (M7)
+        # Step 7: Email-specific rule evaluation and deterministic assessment.
+        email_detection = self.email_detection_engine.evaluate_email(
+            parsed_email, url_report, auth_report, attachment_report
+        ).to_dict()
+
+        # Step 8: Deterministic Scoring & Assessment (M7)
         unified_findings, summary = self.scoring_engine.synthesize(
             header_report=header_report,
             auth_report=auth_report,
             url_report=url_report,
             attachment_report=attachment_report,
             reputation_report=reputation_report,
+            parsed_email=parsed_email,
         )
 
-        # Step 8: Assemble Deliverable Report (M7)
+        # Step 9: Assemble Deliverable Report (M7)
         report = InvestigationReport(
             email=parsed_email,
             summary=summary,
@@ -145,10 +153,11 @@ class PhishLensEngine:
             url_report=url_report,
             attachment_report=attachment_report,
             reputation_report=reputation_report,
+            email_detection=email_detection,
             case_id=case_id,
         )
 
-        # Step 9: Database Persistence (M8)
+        # Step 10: Database Persistence (M8)
         if save and self.database:
             self.database.save_investigation(report)
 
