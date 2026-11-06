@@ -96,8 +96,11 @@ def render_dashboard(db: InvestigationDatabase) -> None:
         if st.button("🔬 New Email Investigation", type="primary", use_container_width=True):
             st.session_state["nav"] = "Email Investigation"
             st.rerun()
-        if st.button("🔗 Standalone URL Scanner", use_container_width=True):
-            st.session_state["nav"] = "URL Investigation"
+        if st.button("🧪 Detection Engineering Lab", use_container_width=True):
+            st.session_state["nav"] = "Detection Engineering Lab"
+            st.rerun()
+        if st.button("📦 Exports & Integrations", use_container_width=True):
+            st.session_state["nav"] = "Exports & Integrations"
             st.rerun()
 
     st.markdown("---")
