@@ -9,6 +9,8 @@ Validates:
 5. Lifecycle status filtering (ACTIVE vs TESTING vs ALL).
 """
 
+import pytest
+
 from phishlens.detection_lab import (
     AttackFamily,
     DetectionLabRunner,
@@ -78,6 +80,11 @@ def test_detection_lab_synthetic_regression_replay():
 
 def test_detection_lab_independent_evaluation_replay():
     """Verify replay execution across the independent SpamAssassin corpus (N=50)."""
+    from phishlens.detection_lab.runner import INDEPENDENT_MANIFEST
+
+    if not INDEPENDENT_MANIFEST.exists():
+        pytest.skip("Independent SpamAssassin evaluation dataset not found on disk")
+
     runner = DetectionLabRunner()
     result = runner.run_evaluation(dataset_type="independent_evaluation", max_samples=10)
 
