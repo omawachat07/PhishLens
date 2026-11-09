@@ -190,9 +190,21 @@ class SafeURLParser:
         Parse an extracted URL into its structured components.
         """
         raw_url = extracted.raw_url
-        url_to_parse = extracted.normalized_url or extracted.raw_url
+        url_to_parse = (extracted.normalized_url or extracted.raw_url).strip()
         parsing_errors: List[str] = []
         is_malformed = False
+
+        # If URL lacks scheme, normalize with default http for structural parsing
+        had_no_scheme = False
+        if "://" not in url_to_parse and not any(
+            url_to_parse.lower().startswith(s)
+            for s in ("javascript:", "data:", "file:", "blob:", "mailto:", "vbscript:")
+        ):
+            had_no_scheme = True
+            if url_to_parse.startswith("//"):
+                url_to_parse = "http:" + url_to_parse
+            else:
+                url_to_parse = "http://" + url_to_parse
 
         try:
             parts = urllib.parse.urlsplit(url_to_parse)
@@ -211,8 +223,10 @@ class SafeURLParser:
                 parsing_errors=parsing_errors,
             )
 
-        scheme = parts.scheme.lower()
-        is_scheme_supported = scheme in self.config.supported_schemes
+        scheme = "" if had_no_scheme and not parts.scheme else parts.scheme.lower()
+        is_scheme_supported = scheme in self.config.supported_schemes or (
+            had_no_scheme and bool(parts.netloc)
+        )
         is_scheme_dangerous = scheme in self.config.dangerous_schemes
 
         # Userinfo analysis

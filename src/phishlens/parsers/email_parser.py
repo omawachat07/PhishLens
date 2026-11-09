@@ -3,6 +3,7 @@ Email parser: unified coordinator for RFC 5322 header and MIME body parsing.
 """
 
 import hashlib
+import re
 from typing import Optional
 
 from phishlens.core.exceptions import EmailTooLargeError, EmptyEmailError
@@ -55,9 +56,22 @@ class EmailParser:
             raw_bytes
         )
 
+        # Locate start of RFC 5322 headers for MIME tree parsing (resilient to preambles)
+        if raw_bytes.startswith(b" ") or raw_bytes.startswith(b"\t"):
+            header_start = 0
+        else:
+            header_start = 0
+            first_line_match = re.match(rb"^[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~]+:", raw_bytes)
+            if not first_line_match:
+                match = re.search(rb"^[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~]+:", raw_bytes, re.MULTILINE)
+                if match:
+                    header_start = match.start()
+
+        mime_parse_bytes = raw_bytes[header_start:] if header_start > 0 else raw_bytes
+
         # Parse MIME structure and attachment parts
         parts, is_multipart, mime_warnings, mime_errors = self.mime_parser.parse_mime_tree(
-            raw_bytes
+            mime_parse_bytes
         )
 
         all_warnings = header_warnings + mime_warnings

@@ -15,6 +15,7 @@ from phishlens.core.models import (
     HeaderEvidence,
     HeaderFinding,
     SPFResult,
+    is_reserved_test_domain,
 )
 
 
@@ -124,22 +125,40 @@ class AuthenticationRulesEngine:
                 )
             )
         elif spf.status == "unavailable":
+            is_reserved = (
+                spf.verification_type == "reserved_test_domain"
+                or is_reserved_test_domain(spf.relevant_domain)
+            )
+            title = (
+                "Independent SPF Evaluation Not Applicable (Reserved Domain)"
+                if is_reserved
+                else "Independent SPF Evaluation Unavailable"
+            )
+            explanation = (
+                f"Domain '{spf.relevant_domain}' is an RFC 2606/6761 reserved "
+                "special-use test domain (.invalid/.test/.example). Live SPF policy "
+                "publishing is not applicable in public DNS."
+                if is_reserved
+                else (
+                    "Connecting SMTP client IP was not explicitly supplied by a trusted "
+                    "perimeter gateway. PhishLens strictly refuses to invent connecting IPs."
+                )
+            )
+            limitations = (
+                "Reserved test domains cannot publish live public DNS records."
+                if is_reserved
+                else "SPF cannot be evaluated independently without a verified TCP connecting IP."
+            )
             findings.append(
                 HeaderFinding(
                     finding_id="AUTH-SPF-004",
                     category="AUTHENTICATION",
                     severity="INFO",
                     confidence="HIGH",
-                    title="Independent SPF Evaluation Unavailable",
-                    explanation=(
-                        "Connecting SMTP client IP was not explicitly supplied by a trusted "
-                        "perimeter gateway. PhishLens strictly refuses to invent connecting IPs."
-                    ),
-                    limitations=(
-                        "SPF cannot be evaluated independently without a verified "
-                        "TCP connecting IP."
-                    ),
-                    evidence=[],
+                    title=title,
+                    explanation=explanation,
+                    limitations=limitations,
+                    evidence=[HeaderEvidence("domain", spf.relevant_domain or "N/A")],
                 )
             )
         elif spf.status == "permerror":
@@ -178,6 +197,42 @@ class AuthenticationRulesEngine:
                     evidence=[HeaderEvidence("domain", spf.relevant_domain or "N/A")],
                 )
             )
+        elif spf.status == "none":
+            if is_reserved_test_domain(spf.relevant_domain):
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-SPF-004",
+                        category="AUTHENTICATION",
+                        severity="INFO",
+                        confidence="HIGH",
+                        title="Independent SPF Evaluation Not Applicable (Reserved Domain)",
+                        explanation=(
+                            f"Domain '{spf.relevant_domain}' is an RFC 2606/6761 reserved "
+                            "special-use test domain. Live SPF policy publishing is not applicable."
+                        ),
+                        limitations="Reserved test domains cannot publish live public DNS records.",
+                        evidence=[HeaderEvidence("domain", spf.relevant_domain or "N/A")],
+                    )
+                )
+            else:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-SPF-007",
+                        category="AUTHENTICATION",
+                        severity="LOW",
+                        confidence="HIGH",
+                        title="No Published SPF Record",
+                        explanation=(
+                            f"Domain '{spf.relevant_domain}' has not published an RFC 7208 "
+                            "SPF policy record ('v=spf1') in DNS."
+                        ),
+                        limitations=(
+                            "Without an SPF record, receiving mail systems cannot verify whether "
+                            "the connecting IP is authorized to send on behalf of this domain."
+                        ),
+                        evidence=[HeaderEvidence("domain", spf.relevant_domain or "N/A")],
+                    )
+                )
 
         return findings
 
@@ -264,6 +319,29 @@ class AuthenticationRulesEngine:
                     )
                 )
 
+            # Check if signature has expired at analysis time (informational context)
+            if any(e.key == "expiration_status" for e in sig.evidence):
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-DKIM-008",
+                        category="AUTHENTICATION",
+                        severity="INFO",
+                        confidence="HIGH",
+                        title=f"DKIM Signature Expired Post-Transmission ({sig.relevant_domain})",
+                        explanation=(
+                            f"DKIM signature for '{sig.relevant_domain}' includes an x= "
+                            "expiration timestamp that elapsed prior to current analysis time. "
+                            "Because cryptographic signatures expire over time, post-transmission "
+                            "analysis reflects current timestamp status, not failure at delivery."
+                        ),
+                        limitations=(
+                            "Historical verification requires trusted border gateway telemetry "
+                            "or ARC seals."
+                        ),
+                        evidence=[HeaderEvidence("d", sig.relevant_domain or "", context=sig_ctx)],
+                    )
+                )
+
         return findings
 
     def _evaluate_dmarc(self, dmarc: DMARCResult) -> List[HeaderFinding]:
@@ -318,21 +396,151 @@ class AuthenticationRulesEngine:
                     ],
                 )
             )
+        elif dmarc.status == "unavailable":
+            if not dmarc.from_domain:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-DMARC-006",
+                        category="AUTHENTICATION",
+                        severity="INFO",
+                        confidence="HIGH",
+                        title="Independent DMARC Evaluation Unavailable (No Author Domain)",
+                        explanation=(
+                            "No RFC 5322 From address or author domain was present in the message; "
+                            "independent DMARC evaluation could not be performed."
+                        ),
+                        limitations=(
+                            "DMARC evaluation requires an authoritative RFC 5322 From domain."
+                        ),
+                        evidence=[HeaderEvidence("from_domain", "N/A")],
+                    )
+                )
+            elif (
+                is_reserved_test_domain(dmarc.from_domain)
+                or dmarc.verification_type == "reserved_test_domain"
+            ):
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-DMARC-005",
+                        category="AUTHENTICATION",
+                        severity="INFO",
+                        confidence="HIGH",
+                        title="Independent DMARC Evaluation Not Applicable (Reserved Domain)",
+                        explanation=(
+                            f"Domain '{dmarc.from_domain}' is an RFC 2606/6761 reserved "
+                            "special-use test domain (.invalid/.test/.example). Production "
+                            "DMARC policy publishing is not applicable in public DNS."
+                        ),
+                        limitations="Reserved test domains cannot publish live public DNS records.",
+                        evidence=[HeaderEvidence("from_domain", dmarc.from_domain or "N/A")],
+                    )
+                )
+            elif dmarc.verification_type == "offline_skipped":
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-DMARC-007",
+                        category="AUTHENTICATION",
+                        severity="INFO",
+                        confidence="HIGH",
+                        title="Independent DMARC Evaluation Skipped (Offline Mode)",
+                        explanation=(
+                            f"Domain '{dmarc.from_domain}' was not evaluated; strict offline mode "
+                            "prohibits outbound DNS resolution."
+                        ),
+                        limitations=(
+                            "Offline containment active; no outbound DNS queries were issued."
+                        ),
+                        evidence=[HeaderEvidence("from_domain", dmarc.from_domain or "N/A")],
+                    )
+                )
+            else:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-DMARC-006",
+                        category="AUTHENTICATION",
+                        severity="INFO",
+                        confidence="HIGH",
+                        title="Independent DMARC Evaluation Unavailable",
+                        explanation=(
+                            f"Independent DMARC evaluation unavailable for '{dmarc.from_domain}': "
+                            f"{dmarc.error_or_limitation or 'DNS records unverified'}"
+                        ),
+                        limitations=(
+                            "Telemetry unverified; DNS resolution could not confirm policy."
+                        ),
+                        evidence=[HeaderEvidence("from_domain", dmarc.from_domain or "N/A")],
+                    )
+                )
         elif dmarc.status == "none":
+            if not dmarc.from_domain:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-DMARC-006",
+                        category="AUTHENTICATION",
+                        severity="INFO",
+                        confidence="HIGH",
+                        title="Independent DMARC Evaluation Unavailable (No Author Domain)",
+                        explanation=(
+                            "No RFC 5322 From address or author domain was present in the message; "
+                            "independent DMARC evaluation could not be performed."
+                        ),
+                        limitations=(
+                            "DMARC evaluation requires an authoritative RFC 5322 From domain."
+                        ),
+                        evidence=[HeaderEvidence("from_domain", "N/A")],
+                    )
+                )
+            elif is_reserved_test_domain(dmarc.from_domain):
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-DMARC-005",
+                        category="AUTHENTICATION",
+                        severity="INFO",
+                        confidence="HIGH",
+                        title="Independent DMARC Evaluation Not Applicable (Reserved Domain)",
+                        explanation=(
+                            f"Domain '{dmarc.from_domain}' is an RFC 2606/6761 reserved "
+                            "special-use test domain (.invalid/.test/.example). Production "
+                            "DMARC policy publishing is not applicable in public DNS."
+                        ),
+                        limitations="Reserved test domains cannot publish live public DNS records.",
+                        evidence=[HeaderEvidence("from_domain", dmarc.from_domain or "N/A")],
+                    )
+                )
+            else:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="AUTH-DMARC-003",
+                        category="AUTHENTICATION",
+                        severity="LOW",
+                        confidence="HIGH",
+                        title="No DMARC Record Published",
+                        explanation=(
+                            f"Domain '{dmarc.from_domain}' has not published an RFC 9989 "
+                            "(formerly RFC 7489) DMARC policy record."
+                        ),
+                        limitations=(
+                            "Sending domain has not deployed DMARC protection against "
+                            "domain impersonation."
+                        ),
+                        evidence=[HeaderEvidence("from_domain", dmarc.from_domain or "N/A")],
+                    )
+                )
+        elif dmarc.status == "temperror":
             findings.append(
                 HeaderFinding(
-                    finding_id="AUTH-DMARC-003",
+                    finding_id="AUTH-DMARC-004",
                     category="AUTHENTICATION",
                     severity="LOW",
                     confidence="HIGH",
-                    title="No DMARC Record Published",
+                    title="DMARC Temporary DNS Error (TempError)",
                     explanation=(
-                        f"Domain '{dmarc.from_domain}' has not published an RFC 9989 "
-                        "(formerly RFC 7489) DMARC policy record."
+                        f"Temporary DNS resolution failure during DMARC policy query: "
+                        f"{dmarc.error_or_limitation or 'DNS query timed out'}"
                     ),
                     limitations=(
-                        "Sending domain has not deployed DMARC protection against "
-                        "domain impersonation."
+                        "DNS timeout or transient resolver failure. DMARC policy could not "
+                        "be deterministically confirmed."
                     ),
                     evidence=[HeaderEvidence("from_domain", dmarc.from_domain or "N/A")],
                 )

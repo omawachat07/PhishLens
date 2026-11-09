@@ -6,6 +6,7 @@ relaxed and strict identifier alignment, Public Suffix Domain boundaries (psd=y|
 non-existent subdomain policies (np=), test-mode semantics (t=y|n), and policy disposition.
 """
 
+import email.utils
 from typing import Dict, List, Optional, Tuple
 
 from phishlens.auth.dns_resolver import BaseDNSResolver
@@ -14,6 +15,7 @@ from phishlens.core.models import (
     DKIMResult,
     DMARCResult,
     SPFResult,
+    is_reserved_test_domain,
 )
 
 
@@ -36,15 +38,17 @@ class DMARCEvaluator:
     MAX_TREE_WALK_QUERIES = 8
     TRUNCATION_TARGET_LABELS = 7
 
-    def __init__(self, resolver: BaseDNSResolver):
+    def __init__(self, resolver: BaseDNSResolver, offline_mode: bool = False):
         self.resolver = resolver
+        self.offline_mode = offline_mode
 
     def evaluate(
         self,
         from_address_or_domain: Optional[str],
-        spf_result: Optional[SPFResult],
+        spf_result: Optional[SPFResult] = None,
         dkim_results: Optional[List[DKIMResult]] = None,
         is_subdomain_nonexistent: bool = False,
+        offline_mode: Optional[bool] = None,
     ) -> DMARCResult:
         """
         Evaluate DMARC alignment and policy under RFC 9989.
@@ -54,22 +58,69 @@ class DMARCEvaluator:
             spf_result: Independent SPF evaluation result.
             dkim_results: List of independent DKIM signature results.
             is_subdomain_nonexistent: Whether the Author Domain returns confirmed NXDOMAIN.
+            offline_mode: Optional override for strict offline mode.
         """
         evidence: List[AuthenticationEvidence] = []
         dkim_results = dkim_results or []
+        is_offline = self.offline_mode if offline_mode is None else offline_mode
 
-        # 1. Extract from_domain
+        # 1. Extract from_domain safely using email address parsing
         if not from_address_or_domain or not from_address_or_domain.strip():
             return DMARCResult(
                 status="none",
                 error_or_limitation="No RFC 5322 From address available to evaluate DMARC",
-                verification_type="independently_verified",
+                verification_type="unavailable",
             )
 
-        from_raw = from_address_or_domain.strip()
-        from_domain = from_raw.rsplit("@", 1)[-1].strip().rstrip(".").lower()
+        realname, addr_spec = email.utils.parseaddr(from_address_or_domain)
+        clean_target = addr_spec.strip() if addr_spec else from_address_or_domain.strip()
+        clean_target = clean_target.strip("<> ").rstrip(">;, ")
+        if "@" in clean_target:
+            target_token = clean_target.rsplit("@", 1)[-1]
+        else:
+            target_token = clean_target
+        from_domain = target_token.strip().strip("<> ").rstrip(">;,. ").lower()
 
         evidence.append(AuthenticationEvidence("from_domain", from_domain))
+
+        # Check for RFC 2606 / RFC 6761 reserved special-use test domains
+        records_map = getattr(self.resolver, "records_map", {})
+        dmarc_name = f"_dmarc.{from_domain}".lower().rstrip(".")
+        has_mock_record = hasattr(self.resolver, "records_map") and any(
+            (k[0] == dmarc_name or k[0].endswith(f".{from_domain}".lower().rstrip(".")))
+            for k in records_map.keys()
+        )
+        if is_reserved_test_domain(from_domain) and not has_mock_record:
+            return DMARCResult(
+                status="unavailable",
+                evidence=evidence,
+                relevant_domain=from_domain,
+                from_domain=from_domain,
+                organizational_domain=None,
+                policy_domain=None,
+                tree_walk_queries=[],
+                error_or_limitation=(
+                    f"Domain '{from_domain}' is an RFC 2606/6761 reserved test domain; "
+                    "independent DMARC policy publishing is not applicable."
+                ),
+                verification_type="reserved_test_domain",
+            )
+
+        if is_offline and not has_mock_record:
+            return DMARCResult(
+                status="unavailable",
+                evidence=evidence,
+                relevant_domain=from_domain,
+                from_domain=from_domain,
+                organizational_domain=None,
+                policy_domain=None,
+                tree_walk_queries=[],
+                error_or_limitation=(
+                    f"Domain '{from_domain}' was not evaluated; strict offline mode "
+                    "prohibits outbound DNS resolution."
+                ),
+                verification_type="offline_skipped",
+            )
 
         # 2. Authoritative RFC 9989 DNS Tree Walk Policy Discovery
         (
@@ -100,6 +151,17 @@ class DMARCEvaluator:
             )
 
         if not record_text or not policy_domain or not org_domain:
+            if from_domain.endswith(".invalid"):
+                err_msg = (
+                    f"No DMARC record found across RFC 9989 tree walk for '{from_domain}'. "
+                    "Independent live DNS verification was unavailable in offline containment "
+                    "mode (RFC 2606 reserved TLD)."
+                )
+                verif_type = "offline_unavailable"
+            else:
+                err_msg = f"No DMARC record found across RFC 9989 tree walk for '{from_domain}'"
+                verif_type = "independently_verified"
+
             return DMARCResult(
                 status="none",
                 evidence=evidence,
@@ -108,10 +170,8 @@ class DMARCEvaluator:
                 organizational_domain=None,
                 policy_domain=None,
                 tree_walk_queries=walk_queries,
-                error_or_limitation=(
-                    f"No DMARC record found across RFC 9989 tree walk for '{from_domain}'"
-                ),
-                verification_type="independently_verified",
+                error_or_limitation=err_msg,
+                verification_type=verif_type,
             )
 
         evidence.append(

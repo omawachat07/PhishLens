@@ -36,10 +36,12 @@ class InvestigationReport:
         attachment_report: Optional[AttachmentInspectionReport] = None,
         reputation_report: Optional[ReputationReport] = None,
         case_id: Optional[str] = None,
+        source_type: str = "pasted_rfc5322",
     ):
         self.case_id = case_id or f"PL-{email.sha256[:8].upper()}"
         self.timestamp = datetime.now()
         self.email = email
+        self.source_type = source_type
         self.summary = summary
         self.findings = findings
         self.header_report = header_report
@@ -66,13 +68,84 @@ class InvestigationReport:
                 return _serialize(asdict(obj))
             return obj
 
+        raw_headers_str = "\n".join(
+            f"{h.raw_name}: {h.raw_value}" for h in self.email.headers.fields
+        )
+
+        mime_parts_list: List[Dict[str, Any]] = []
+        for p in self.email.parts:
+            mime_parts_list.append(
+                {
+                    "part_id": p.part_id,
+                    "content_type": p.content_type,
+                    "charset": p.charset,
+                    "content_disposition": p.content_disposition,
+                    "filename": p.filename,
+                    "size_bytes": p.size_bytes,
+                    "sha256": p.sha256,
+                    "is_attachment": p.is_attachment,
+                    "is_multipart": p.is_multipart,
+                    "is_recovered": getattr(p, "is_recovered", False),
+                    "recovery_source": getattr(p, "recovery_source", None),
+                    "recovery_note": getattr(p, "recovery_note", None),
+                    "parent_part_id": getattr(p, "parent_part_id", None),
+                    "content_id": getattr(p, "content_id", None),
+                    "is_inline": getattr(p, "is_inline", False),
+                    "errors": list(p.errors) if p.errors else [],
+                }
+            )
+
         return {
             "case_id": self.case_id,
             "timestamp": self.timestamp.isoformat(),
             "target_sha256": self.email.sha256,
+            "raw_size_bytes": self.email.size_bytes,
+            "source_type": self.source_type,
             "subject": self.email.metadata.subject or "(No Subject)",
             "from": self.email.metadata.from_header or "(Unknown Sender)",
             "to": self.email.metadata.to_headers,
+            "cc": self.email.metadata.cc_headers,
+            "date": self.email.metadata.date,
+            "message_id": self.email.metadata.message_id,
+            "return_path": self.email.metadata.return_path,
+            "reply_to": self.email.metadata.reply_to,
+            "raw_headers": raw_headers_str,
+            "mime_parts": mime_parts_list,
+            "provenance": {
+                "raw_size_bytes": self.email.size_bytes,
+                "source_type": self.source_type,
+                "sha256": self.email.sha256,
+                "line_endings_preserved": True,
+                "line_endings_normalized": False,
+                "hash_calculation_basis": (
+                    "SHA-256 digest computed over exact retained raw RFC 5322 bytes"
+                ),
+            },
+            "metadata": {
+                "subject": self.email.metadata.subject,
+                "from": self.email.metadata.from_header,
+                "to": self.email.metadata.to_headers,
+                "cc": self.email.metadata.cc_headers,
+                "date": self.email.metadata.date,
+                "date_parsed": (
+                    self.email.metadata.date_parsed.isoformat()
+                    if self.email.metadata.date_parsed
+                    else None
+                ),
+                "message_id": self.email.metadata.message_id,
+                "return_path": self.email.metadata.return_path,
+                "reply_to": self.email.metadata.reply_to,
+                "size_bytes": self.email.size_bytes,
+                "sha256": self.email.sha256,
+                "source_type": self.source_type,
+                "byte_provenance": (
+                    "original_wire_bytes"
+                    if self.source_type == "uploaded_eml"
+                    else "reconstructed_utf8_text_bytes"
+                ),
+                "encoding_basis": "raw_binary" if self.source_type == "uploaded_eml" else "utf-8",
+                "hash_basis": "sha256_over_raw_bytes",
+            },
             "assessment": self.summary.to_dict(),
             "findings_count": len(self.findings),
             "findings": [_serialize(f) for f in self.findings],
@@ -116,6 +189,10 @@ class InvestigationReport:
             f"**Subject:** {self.email.metadata.subject or '(No Subject)'}  ",
             f"**From:** {self.email.metadata.from_header or '(Unknown)'}  ",
             f"**Date:** {self.email.metadata.date or '(No Date)'}  ",
+            f"**Message-ID:** `{self.email.metadata.message_id or '(None)'}`  ",
+            f"**Return-Path:** `{self.email.metadata.return_path or '(None)'}`  ",
+            f"**Reply-To:** `{self.email.metadata.reply_to or '(None)'}`  ",
+            f"**Raw Ingestion Size:** {self.email.size_bytes} bytes ({self.source_type})  ",
             "",
             "## 1. Executive Summary & SOC Verdict",
             f"- **Verdict:** `{self.summary.verdict.value}`",
@@ -152,6 +229,25 @@ class InvestigationReport:
                         "",
                     ]
                 )
+
+        if self.email.parts:
+            lines.extend(
+                [
+                    "",
+                    f"## 3. MIME Structure & Provenance ({len(self.email.parts)} parts)",
+                ]
+            )
+            for p in self.email.parts:
+                status_badge = "[RECOVERED]" if getattr(p, "is_recovered", False) else "[NORMAL]"
+                lines.append(
+                    f"- **Part {p.part_id}** `{status_badge}`: `{p.content_type}` "
+                    f"({p.size_bytes} bytes, SHA-256: `{p.sha256[:16]}...`)"
+                )
+                if getattr(p, "is_recovered", False):
+                    lines.append(
+                        f"  - *Provenance Source:* `{p.recovery_source}` | "
+                        f"*Note:* {p.recovery_note}"
+                    )
 
         return "\n".join(lines)
 

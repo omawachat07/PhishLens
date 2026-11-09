@@ -213,7 +213,28 @@ class ReceivedHeaderParser:
                 else:
                     timestamp_parsed = dt.astimezone(timezone.utc)
             except Exception as exc:
-                warnings.append(f"Unparseable date in Received header: {timestamp_raw!r} ({exc})")
+                # Fallback for common non-standard date formats (e.g. DD/MM/YYYY HH:MM:SS)
+                parsed_fallback: Optional[datetime] = None
+                clean_ts_no_comment = re.sub(r"\s*\([^)]*\)", "", timestamp_raw.strip()).strip()
+                for fmt in (
+                    "%d/%m/%Y %H:%M:%S",
+                    "%Y-%m-%d %H:%M:%S",
+                    "%d-%m-%Y %H:%M:%S",
+                    "%d %b %Y %H:%M:%S",
+                ):
+                    try:
+                        parsed_fallback = datetime.strptime(clean_ts_no_comment, fmt).replace(
+                            tzinfo=timezone.utc
+                        )
+                        break
+                    except ValueError:
+                        continue
+                if parsed_fallback is not None:
+                    timestamp_parsed = parsed_fallback
+                else:
+                    warnings.append(
+                        f"Unparseable date in Received header: {timestamp_raw!r} ({exc})"
+                    )
         else:
             warnings.append("Received header lacks semicolon-delimited date-time segment")
 

@@ -7,6 +7,7 @@ from phishlens.auth.dns_resolver import (
     BaseDNSResolver,
     LiveDNSResolver,
     MockDNSResolver,
+    ZeroNetworkDNSResolver,
 )
 from phishlens.auth.engine import AuthenticationEngine
 from phishlens.auth.rules import AuthenticationRulesEngine
@@ -16,6 +17,7 @@ __all__ = [
     "BaseDNSResolver",
     "LiveDNSResolver",
     "MockDNSResolver",
+    "ZeroNetworkDNSResolver",
     "SPFEvaluator",
     "DKIMVerifier",
     "DMARCEvaluator",

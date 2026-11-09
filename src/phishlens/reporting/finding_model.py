@@ -29,6 +29,15 @@ class ConfidenceLevel(str, Enum):
     HIGH = "HIGH"
 
 
+class EvidenceSufficiency(str, Enum):
+    """Forensic evidence completeness rating."""
+
+    HIGH = "HIGH"
+    MODERATE = "MODERATE"
+    LIMITED = "LIMITED"
+    INSUFFICIENT = "INSUFFICIENT"
+
+
 class FindingCategory(str, Enum):
     """Subsystem domain category producing the finding."""
 
@@ -74,6 +83,8 @@ class UnifiedFinding:
     correlation_key: Optional[str] = None
     raw_score_impact: float = 0.0
     corroboration_note: Optional[str] = None
+    occurrence_count: int = 1
+    source_locations: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -104,6 +115,15 @@ class AssessmentSummary:
     medium_findings_count: int = 0
     low_findings_count: int = 0
     info_findings_count: int = 0
+    findings_count: int = 0
+    evidence_sufficiency: EvidenceSufficiency = EvidenceSufficiency.MODERATE
+    subsystem_status: Dict[str, str] = field(default_factory=dict)
+    triggered_rules: List[str] = field(default_factory=list)
+    supporting_evidence: List[Dict[str, Any]] = field(default_factory=list)
+    missing_evidence: List[str] = field(default_factory=list)
+    contradictory_evidence: List[str] = field(default_factory=list)
+    confidence_limitations: List[str] = field(default_factory=list)
+    response_recommendations: List[str] = field(default_factory=list)
     timestamp: datetime = field(default_factory=datetime.now)
 
     def to_dict(self) -> Dict[str, Any]:

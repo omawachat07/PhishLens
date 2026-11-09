@@ -15,6 +15,7 @@ from phishlens.core.models import (
     HeaderFinding,
     RouteAnalysis,
     SenderIdentityAnalysis,
+    is_reserved_test_domain,
 )
 from phishlens.detectors.domain_intelligence import DomainIntelligenceEngine
 from phishlens.detectors.lookalike_detector import LookalikeDetector
@@ -69,73 +70,161 @@ class HeaderForensicsRulesEngine:
                 lk_matches = self.lookalike_detector.evaluate(d_intel)
                 for lk in lk_matches:
                     if lk.is_impersonation_suspect:
+                        is_reserved = is_reserved_test_domain(addr.domain)
+                        title = (
+                            f"Sender Domain Resembles Brand '{lk.matched_brand}' "
+                            "(Reserved Test Domain)"
+                            if is_reserved
+                            else f"Sender Domain Impersonates Brand '{lk.matched_brand}'"
+                        )
+                        explanation = (
+                            f"The author From address '{addr.address}' uses domain '{addr.domain}' "
+                            f"(an RFC 2606 reserved test domain) which lexically resembles "
+                            f"protected brand '{lk.matched_brand}' ({lk.explanation}). "
+                            "Reserved test domains cannot be registered or delegated on public DNS."
+                            if is_reserved
+                            else (
+                                f"The author From address '{addr.address}' uses "
+                                f"domain '{addr.domain}' which lexically resembles protected "
+                                f"brand '{lk.matched_brand}' ({lk.explanation}). "
+                                "Static lexical resemblance indicates a suspected lookalike, "
+                                "not proven cryptographic or organizational impersonation."
+                            )
+                        )
+                        limitations = (
+                            "Domain is an RFC 2606 / RFC 6761 special-use reserved test domain; "
+                            "independent DNS publication records cannot be verified on "
+                            "public nameservers."
+                            if is_reserved
+                            else (
+                                "Brand matching relies on a predefined watchlist and "
+                                "lexical lookalike heuristics. Static similarity does not "
+                                "establish malicious intent; legitimate regional affiliates or "
+                                "authorized partners must be independently verified."
+                            )
+                        )
                         findings.append(
                             HeaderFinding(
                                 finding_id="HDR-BRAND-001",
                                 category="IDENTITY",
                                 severity="HIGH",
                                 confidence="HIGH",
-                                title=f"Sender Domain Impersonates Brand '{lk.matched_brand}'",
-                                explanation=(
-                                    f"The author From address '{addr.address}' uses "
-                                    f"domain '{addr.domain}' which impersonates protected brand "
-                                    f"'{lk.matched_brand}' ({lk.explanation})."
-                                ),
-                                limitations=(
-                                    "Brand matching relies on a predefined watchlist and "
-                                    "lookalike heuristics. Legitimate regional affiliates or "
-                                    "partner brands should be whitelisted."
-                                ),
+                                title=title,
+                                explanation=explanation,
+                                limitations=limitations,
                                 evidence=[
                                     HeaderEvidence("From", addr.address),
+                                    HeaderEvidence("From (domain)", addr.domain),
                                     HeaderEvidence("Impersonated-Brand", lk.matched_brand),
                                     HeaderEvidence("Match-Type", lk.match_type),
                                 ],
                             )
                         )
 
-        # Display Name Brand Claim vs Unrelated Domain
+        # Display Name Brand Claim vs Domain
         for addr in identity.from_addresses:
             if addr.display_name and addr.domain:
                 disp_lower = addr.display_name.lower()
                 domain_lower = addr.domain.lower()
+                matched_brands: List[str] = []
                 for brand in self.lookalike_detector.config.target_brands:
                     brand_lower = brand.lower()
                     pattern = rf"\b{re.escape(brand_lower)}\b"
                     if re.search(pattern, disp_lower):
-                        d_intel = self.domain_engine.analyze(addr.domain)
-                        matches = self.lookalike_detector.evaluate(d_intel)
+                        matched_brands.append(brand)
+
+                if matched_brands:
+                    d_intel = self.domain_engine.analyze(addr.domain)
+                    matches = self.lookalike_detector.evaluate(d_intel)
+                    unrelated_brands: List[str] = []
+                    lookalike_brands: List[str] = []
+
+                    for brand in matched_brands:
+                        brand_lower = brand.lower()
                         is_brand_legit = any(
                             m.matched_brand == brand and m.match_type == "exact_brand_domain"
                             for m in matches
                         )
-                        if not is_brand_legit and brand_lower not in domain_lower:
-                            findings.append(
-                                HeaderFinding(
-                                    finding_id="HDR-BRAND-002",
-                                    category="IDENTITY",
-                                    severity="HIGH",
-                                    confidence="HIGH",
-                                    title=(
-                                        f"Display Name Claims Brand '{brand}' on Unrelated Domain"
-                                    ),
-                                    explanation=(
-                                        f"The From display name '{addr.display_name}' explicitly "
-                                        f"claims brand '{brand}', but the actual transmitting "
-                                        f"domain '{addr.domain}' has no relationship to that brand."
-                                    ),
-                                    limitations=(
-                                        "Some third-party agencies legitimately send mail on "
-                                        "behalf of clients. Confirm SPF/DKIM delegation or vendor "
-                                        "authorization."
-                                    ),
-                                    evidence=[
-                                        HeaderEvidence("From (display)", addr.display_name),
-                                        HeaderEvidence("From (domain)", addr.domain),
-                                        HeaderEvidence("Claimed-Brand", brand),
-                                    ],
-                                )
+                        is_brand_lookalike = any(
+                            m.matched_brand == brand and m.is_impersonation_suspect for m in matches
+                        )
+                        if not is_brand_legit:
+                            if is_brand_lookalike:
+                                lookalike_brands.append(brand)
+                            elif brand_lower not in domain_lower:
+                                unrelated_brands.append(brand)
+
+                    is_reserved = is_reserved_test_domain(addr.domain)
+                    if lookalike_brands:
+                        identity.is_display_name_spoofed = True
+                        brand_str = "/".join(b.upper() for b in lookalike_brands)
+                        title = (
+                            f"Display Name Claims Brand '{brand_str}' with Lookalike Sender Domain"
+                        )
+                        explanation = (
+                            f"The From display name '{addr.display_name}' explicitly claims "
+                            f"brand '{brand_str}', while the sender domain '{addr.domain}' "
+                            "is a lookalike domain lacking confirmed brand authorization."
+                            + (
+                                " (Sender domain is an RFC reserved test domain.)"
+                                if is_reserved
+                                else ""
                             )
+                        )
+                        findings.append(
+                            HeaderFinding(
+                                finding_id="HDR-BRAND-002",
+                                category="IDENTITY",
+                                severity="HIGH",
+                                confidence="HIGH",
+                                title=title,
+                                explanation=explanation,
+                                limitations=(
+                                    "Some third-party agencies legitimately send mail on "
+                                    "behalf of clients. Confirm SPF/DKIM delegation or vendor "
+                                    "authorization."
+                                ),
+                                evidence=[
+                                    HeaderEvidence("From (display)", addr.display_name),
+                                    HeaderEvidence("From (domain)", addr.domain),
+                                    HeaderEvidence("Claimed-Brand", brand_str),
+                                ],
+                            )
+                        )
+                    elif unrelated_brands:
+                        identity.is_display_name_spoofed = True
+                        brand_str = "/".join(b.upper() for b in unrelated_brands)
+                        title = f"Display Name Claims Brand '{brand_str}' on Unrelated Domain"
+                        explanation = (
+                            f"The From display name '{addr.display_name}' explicitly claims "
+                            f"brand '{brand_str}', but the actual transmitting domain "
+                            f"'{addr.domain}' has no observed relationship to that brand."
+                            + (
+                                " (Sender domain is an RFC reserved test domain.)"
+                                if is_reserved
+                                else ""
+                            )
+                        )
+                        findings.append(
+                            HeaderFinding(
+                                finding_id="HDR-BRAND-002",
+                                category="IDENTITY",
+                                severity="HIGH",
+                                confidence="HIGH",
+                                title=title,
+                                explanation=explanation,
+                                limitations=(
+                                    "Some third-party agencies legitimately send mail on "
+                                    "behalf of clients. Confirm SPF/DKIM delegation or vendor "
+                                    "authorization."
+                                ),
+                                evidence=[
+                                    HeaderEvidence("From (display)", addr.display_name),
+                                    HeaderEvidence("From (domain)", addr.domain),
+                                    HeaderEvidence("Claimed-Brand", brand_str),
+                                ],
+                            )
+                        )
 
         # Missing From header
         if not identity.from_addresses:
@@ -167,30 +256,57 @@ class HeaderForensicsRulesEngine:
         if has_reply_to_mismatch:
             from_addr = identity.from_addresses[0]
             reply_addr = identity.reply_to_addresses[0]
-            findings.append(
-                HeaderFinding(
-                    finding_id="HDR-ID-002",
-                    category="IDENTITY",
-                    severity="MEDIUM",
-                    confidence="HIGH",
-                    title="Reply-To Domain Differs from From Domain",
-                    explanation=(
-                        f"Reply-To address ({reply_addr.address}) belongs to domain "
-                        f"'{reply_addr.domain}', which differs from the From domain "
-                        f"'{from_addr.domain}'. When a victim replies, correspondence will "
-                        "be diverted to a separate destination."
-                    ),
-                    limitations=(
-                        "Legitimate mailing lists, CRM platforms (e.g., Salesforce, Zendesk), "
-                        "and ticketing systems routinely configure external Reply-To addresses. "
-                        "This finding alone does not confirm malicious intent."
-                    ),
-                    evidence=[
-                        HeaderEvidence("From", from_addr.address),
-                        HeaderEvidence("Reply-To", reply_addr.address),
-                    ],
+            if identity.is_mailing_list:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="HDR-ID-002",
+                        category="IDENTITY",
+                        severity="LOW",
+                        confidence="MEDIUM",
+                        title="Reply-To Domain Differs from From Domain (Mailing List Detected)",
+                        explanation=(
+                            f"Reply-To address ({reply_addr.address}) belongs to domain "
+                            f"'{reply_addr.domain}', which differs from the From domain "
+                            f"'{from_addr.domain}'. Mailing list indicators were detected; "
+                            "external Reply-To routing is expected for lists and newsletters."
+                        ),
+                        limitations=(
+                            "Legitimate mailing lists, newsletters, CRM platforms, "
+                            "and ticketing systems routinely configure external Reply-To "
+                            "addresses. Mailing list headers mitigate suspicious intent."
+                        ),
+                        evidence=[
+                            HeaderEvidence("From", from_addr.address),
+                            HeaderEvidence("Reply-To", reply_addr.address),
+                            HeaderEvidence("Mailing-List", "true"),
+                        ],
+                    )
                 )
-            )
+            else:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="HDR-ID-002",
+                        category="IDENTITY",
+                        severity="MEDIUM",
+                        confidence="HIGH",
+                        title="Reply-To Domain Differs from From Domain",
+                        explanation=(
+                            f"Reply-To address ({reply_addr.address}) belongs to domain "
+                            f"'{reply_addr.domain}', which differs from the From domain "
+                            f"'{from_addr.domain}'. When a victim replies, correspondence will "
+                            "be diverted to a separate destination."
+                        ),
+                        limitations=(
+                            "Legitimate mailing lists, CRM platforms (e.g., Salesforce, Zendesk), "
+                            "and ticketing systems routinely configure external Reply-To "
+                            "addresses. This finding alone does not confirm malicious intent."
+                        ),
+                        evidence=[
+                            HeaderEvidence("From", from_addr.address),
+                            HeaderEvidence("Reply-To", reply_addr.address),
+                        ],
+                    )
+                )
 
         # Sender domain mismatch
         if identity.is_from_sender_mismatch and identity.from_addresses and identity.sender_address:
@@ -227,55 +343,66 @@ class HeaderForensicsRulesEngine:
         ):
             from_addr = identity.from_addresses[0]
             rp_addr = identity.return_path_address
+            rp_severity = "INFO" if identity.is_mailing_list else "LOW"
+            rp_evidence = [
+                HeaderEvidence("From", from_addr.address),
+                HeaderEvidence("Return-Path", rp_addr.address),
+            ]
+            if identity.is_mailing_list:
+                rp_evidence.append(HeaderEvidence("Mailing-List", "true"))
             findings.append(
                 HeaderFinding(
                     finding_id="HDR-ID-004",
                     category="IDENTITY",
-                    severity="LOW",
+                    severity=rp_severity,
                     confidence="HIGH",
                     title="Return-Path Envelope Domain Differs from From Header",
                     explanation=(
                         f"The SMTP envelope Return-Path domain '{rp_addr.domain}' differs from "
                         f"the visible From domain '{from_addr.domain}'."
+                        + (
+                            " (Mailing list infrastructure detected; bounce redirection standard.)"
+                            if identity.is_mailing_list
+                            else ""
+                        )
                     ),
                     limitations=(
                         "Envelope return-paths commonly point to bounce-handling domains operated "
                         "by third-party infrastructure. However, this causes DMARC SPF alignment "
                         "to fail unless DKIM signature alignment succeeds."
                     ),
-                    evidence=[
-                        HeaderEvidence("From", from_addr.address),
-                        HeaderEvidence("Return-Path", rp_addr.address),
-                    ],
+                    evidence=rp_evidence,
                 )
             )
 
         # Display name spoofing (embedded email differs from mailbox)
         if identity.is_display_name_spoofed and identity.from_addresses:
             from_addr = identity.from_addresses[0]
-            findings.append(
-                HeaderFinding(
-                    finding_id="HDR-ID-005",
-                    category="IDENTITY",
-                    severity="HIGH",
-                    confidence="HIGH",
-                    title="Display Name Embedded Address Discrepancy",
-                    explanation=(
-                        f"The visible From display name '{from_addr.display_name}' contains an "
-                        f"embedded email address that does not match the actual transmitting "
-                        f"mailbox '{from_addr.address}'. This is a frequent tactic to deceive "
-                        "users on mobile email clients."
-                    ),
-                    limitations=(
-                        "Some legacy web portals generate auto-forwarded messages with original "
-                        "senders in the display text. Verify message context before escalation."
-                    ),
-                    evidence=[
-                        HeaderEvidence("From (raw)", from_addr.raw),
-                        HeaderEvidence("From (address)", from_addr.address),
-                    ],
+            if from_addr.display_name and "@" in from_addr.display_name:
+                findings.append(
+                    HeaderFinding(
+                        finding_id="HDR-ID-005",
+                        category="IDENTITY",
+                        severity="HIGH",
+                        confidence="HIGH",
+                        title="Display Name Embedded Address Discrepancy",
+                        explanation=(
+                            f"The visible From display name '{from_addr.display_name}' contains "
+                            "an embedded email address that does not match the actual transmitting "
+                            f"mailbox '{from_addr.address}'. This is a frequent tactic to deceive "
+                            "users on mobile email clients."
+                        ),
+                        limitations=(
+                            "Some legacy web portals generate auto-forwarded messages with "
+                            "original senders in the display text. Verify message context before "
+                            "escalation."
+                        ),
+                        evidence=[
+                            HeaderEvidence("From (raw)", from_addr.raw),
+                            HeaderEvidence("From (address)", from_addr.address),
+                        ],
+                    )
                 )
-            )
 
         # Reply-To mailbox diversion in spoofed message
         if (
@@ -294,9 +421,9 @@ class HeaderForensicsRulesEngine:
                         confidence="HIGH",
                         title="Reply-To Diverted in Display-Spoofed Message",
                         explanation=(
-                            f"Display name spoofs an internal sender, and Reply-To "
-                            f"({reply_addr.address}) diverts correspondence to a different "
-                            f"mailbox than From ({from_addr.address})."
+                            f"Display name masquerades as a protected brand or authority, and "
+                            f"Reply-To ({reply_addr.address}) diverts correspondence to a "
+                            f"different mailbox than From ({from_addr.address})."
                         ),
                         limitations="Static address comparison across From and Reply-To.",
                         evidence=[
@@ -337,17 +464,18 @@ class HeaderForensicsRulesEngine:
             anomaly_hops = [h for h in route.hops_chronological if h.is_timestamp_anomaly]
             for hop in anomaly_hops:
                 if hop.delay_seconds is not None and hop.delay_seconds < -60.0:
+                    sev = "MEDIUM" if hop.delay_seconds < -1800.0 else "LOW"
                     findings.append(
                         HeaderFinding(
                             finding_id="HDR-ROUTE-001",
                             category="ROUTING",
-                            severity="MEDIUM",
+                            severity=sev,
                             confidence="MEDIUM",
                             title="Negative Inter-Hop Transit Latency",
                             explanation=(
                                 f"Hop {hop.hop_index_chronological} recorded a timestamp earlier "
                                 f"than the preceding hop by {abs(hop.delay_seconds):.1f} seconds. "
-                                "This indicates either severe MTA clock drift or synthetic/forged "
+                                "This indicates either MTA clock drift or synthetic/forged "
                                 "Received header injection."
                             ),
                             limitations=(
@@ -423,6 +551,7 @@ class HeaderForensicsRulesEngine:
                                 "Authentication-Results",
                                 ah.raw_header,
                                 position=ah.header_index,
+                                context=ah.authserv_id,
                             )
                         ],
                     )
@@ -430,6 +559,19 @@ class HeaderForensicsRulesEngine:
 
             # Untrusted gateway
             if not ah.is_trusted_gateway and not ah.is_malformed:
+                if ah.authserv_id:
+                    explanation_str = (
+                        f"Header claims authentication results from authserv-id "
+                        f"'{ah.authserv_id}', which is NOT in the configured trusted gateway "
+                        "allowlist. An adversary who controls an originating mail server can "
+                        "trivially forge upstream pass verdicts."
+                    )
+                else:
+                    explanation_str = (
+                        "Authentication-Results header lacks a valid authserv-id "
+                        "(gateway identity). Upstream authentication claims cannot be "
+                        "attributed to a verified perimeter gateway."
+                    )
                 findings.append(
                     HeaderFinding(
                         finding_id="HDR-AUTH-002",
@@ -437,12 +579,7 @@ class HeaderForensicsRulesEngine:
                         severity="LOW",
                         confidence="HIGH",
                         title="Untrusted Authentication-Results Gateway",
-                        explanation=(
-                            f"Header claims authentication results from authserv-id "
-                            f"'{ah.authserv_id}', which is NOT in the configured trusted gateway "
-                            "allowlist. An adversary who controls an originating mail server can "
-                            "trivially forge upstream pass verdicts."
-                        ),
+                        explanation=explanation_str,
                         limitations=(
                             "If this gateway is indeed your organization's legitimate border MX, "
                             "add its authserv-id to the PhishLens trusted_gateways configuration."
@@ -452,6 +589,7 @@ class HeaderForensicsRulesEngine:
                                 "Authentication-Results",
                                 ah.raw_header,
                                 position=ah.header_index,
+                                context=ah.authserv_id,
                             )
                         ],
                     )
@@ -461,15 +599,27 @@ class HeaderForensicsRulesEngine:
             for res in ah.results:
                 if res.verdict in ("fail", "hardfail", "permerror"):
                     proto_upper = res.protocol.upper()
+                    if proto_upper == "SPF":
+                        fid = "HDR-AUTH-003"
+                    elif proto_upper == "DKIM":
+                        fid = "HDR-AUTH-004"
+                    elif proto_upper == "DMARC":
+                        fid = "HDR-AUTH-005"
+                    elif proto_upper == "ARC":
+                        fid = "HDR-AUTH-006"
+                    else:
+                        fid = f"HDR-AUTH-003-{proto_upper}"
+
+                    gw_label = ah.authserv_id or "unspecified"
                     findings.append(
                         HeaderFinding(
-                            finding_id="HDR-AUTH-003",
+                            finding_id=fid,
                             category="AUTHENTICATION",
                             severity="MEDIUM" if ah.is_trusted_gateway else "LOW",
                             confidence="HIGH" if ah.is_trusted_gateway else "LOW",
                             title=f"Reported {proto_upper} Failure ({res.verdict})",
                             explanation=(
-                                f"Upstream gateway '{ah.authserv_id}' recorded a {proto_upper} "
+                                f"Upstream gateway '{gw_label}' recorded a {proto_upper} "
                                 f"verdict of '{res.verdict}' (identity: {res.identity or 'N/A'})."
                             ),
                             limitations=(

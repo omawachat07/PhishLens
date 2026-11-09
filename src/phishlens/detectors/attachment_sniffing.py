@@ -173,6 +173,18 @@ def sniff_file_type(payload: bytes, filename: str) -> Tuple[str, str, bool]:
     if b"@echo off" in payload_sample or b"cmd.exe" in payload_sample:
         return "Batch Script", "application/x-bat", True
 
+    # Check for binary null bytes
+    if b"\x00" in payload[:4096]:
+        return "Unknown / Raw Binary", "application/octet-stream", False
+
+    # Check for plain text
+    try:
+        sample_str = payload[:4096].decode("utf-8")
+        if sample_str and all(c.isprintable() or c in "\r\n\t" for c in sample_str):
+            return "Plain Text Document", "text/plain", False
+    except UnicodeDecodeError:
+        pass
+
     return "Unknown / Raw Binary", "application/octet-stream", False
 
 

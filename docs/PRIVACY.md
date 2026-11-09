@@ -65,9 +65,9 @@ External reputation providers (e.g., VirusTotal, AbuseIPDB) are invaluable for t
 ## 4. Database Retention & Purge Procedures
 
 ### 4.1 Local SQLite Retention
-By default, PhishLens retains investigation cases in `phishlens_cases.sqlite3` on the local filesystem.
+By default, PhishLens retains investigation cases in `phishlens.db` on the local filesystem.
 - Analysts have full sovereignty over the SQLite database file.
-- Individual cases can be permanently purged using the CLI:
+- Individual cases can be permanently purged using the UI or CLI:
   ```powershell
   phishlens cases delete --case-id <ID>
   ```
@@ -76,7 +76,12 @@ By default, PhishLens retains investigation cases in `phishlens_cases.sqlite3` o
   phishlens cases purge --all
   ```
 
-### 4.2 Raw Artifact Storage Controls
+### 4.2 Shared Public Deployment Restriction (NOT READY)
+> [!WARNING]
+> **Multi-User Public Deployment: NOT READY**
+> PhishLens does not provide multi-tenant isolation, user authentication, or row-level access control in its SQLite database layer. If deployed on a shared public server, all visitors share the same local database and could view one another's case history. PhishLens is strictly supported for single-analyst local workstations and air-gapped forensic laboratories. Do not deploy as an unauthenticated multi-user public web application.
+
+### 4.3 Raw Artifact Storage Controls
 - Configuration option `storage.store_raw_eml`:
   - When set to `false`, PhishLens parses and indexes forensic indicators in SQLite, but immediately drops and does not persist the raw `.eml` bytes.
   - When set to `true`, the raw bytes are stored locally for immutable forensic audit trails.

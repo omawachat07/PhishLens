@@ -89,11 +89,22 @@ data/
 *.sqlite
 *.sqlite3
 *.db
+*.db.bak
+*.bak
+*.pre_cleanup_backup
 !tests/fixtures/*.sqlite
 
 # Logs and debug output
 logs/
 *.log
+
+# Generated local investigation reports and test runs
+PL_*_report.json
+PL-*_report.json
+
+# Local QA screenshots and visual testing artifacts
+tests/qa_screenshots/
+tests/*.png
 
 # Local environment configuration secrets
 .env

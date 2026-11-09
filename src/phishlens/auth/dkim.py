@@ -15,7 +15,12 @@ except ImportError:
     dkim = None  # type: ignore
 
 from phishlens.auth.dns_resolver import BaseDNSResolver
-from phishlens.core.models import AuthenticationEvidence, DKIMResult, HeaderCollection
+from phishlens.core.models import (
+    AuthenticationEvidence,
+    DKIMResult,
+    HeaderCollection,
+    is_reserved_test_domain,
+)
 
 
 class DKIMVerifier:
@@ -29,11 +34,15 @@ class DKIMVerifier:
     - Distinguishes cryptographic signature validity from organizational safety.
     """
 
-    def __init__(self, resolver: BaseDNSResolver):
+    def __init__(self, resolver: BaseDNSResolver, offline_mode: bool = False):
         self.resolver = resolver
+        self.offline_mode = offline_mode
 
     def verify(
-        self, raw_bytes: bytes, headers: Optional[HeaderCollection] = None
+        self,
+        raw_bytes: bytes,
+        headers: Optional[HeaderCollection] = None,
+        offline_mode: Optional[bool] = None,
     ) -> List[DKIMResult]:
         """
         Verify all DKIM signatures present in the raw message bytes.
@@ -41,15 +50,17 @@ class DKIMVerifier:
         Args:
             raw_bytes: Unmodified RFC 5322 message bytes.
             headers: Parsed headers (optional, for signature enumeration).
+            offline_mode: Optional override for strict offline mode.
         """
         results: List[DKIMResult] = []
+        is_offline = self.offline_mode if offline_mode is None else offline_mode
 
         if dkim is None:
             results.append(
                 DKIMResult(
                     status="temperror",
                     error_or_limitation="dkimpy library is not available in environment",
-                    verification_type="independently_verified",
+                    verification_type="unavailable",
                 )
             )
             return results
@@ -73,7 +84,7 @@ class DKIMVerifier:
                 DKIMResult(
                     status="none",
                     error_or_limitation="No DKIM-Signature headers found in message",
-                    verification_type="independently_verified",
+                    verification_type="not_present",
                 )
             )
             return results
@@ -109,7 +120,9 @@ class DKIMVerifier:
 
         # Verify each signature index
         for idx, raw_hdr in enumerate(raw_dkim_headers):
-            res = self._verify_single_signature(d, idx, raw_hdr, dns_callback)
+            res = self._verify_single_signature(
+                d, idx, raw_hdr, dns_callback, is_offline=is_offline
+            )
             results.append(res)
 
         return results
@@ -120,6 +133,7 @@ class DKIMVerifier:
         sig_index: int,
         raw_header: str,
         dns_callback,
+        is_offline: bool = False,
     ) -> DKIMResult:
         """Verify an individual signature and extract tag metadata."""
         tags = self._parse_dkim_tags(raw_header)
@@ -136,6 +150,27 @@ class DKIMVerifier:
             AuthenticationEvidence("a", algo or "N/A"),
             AuthenticationEvidence("bh", body_hash or "N/A"),
         ]
+
+        t_val = tags.get("t")
+        x_val = tags.get("x")
+        if t_val:
+            evidence.append(AuthenticationEvidence("t", t_val))
+        if x_val:
+            evidence.append(AuthenticationEvidence("x", x_val))
+            if x_val.isdigit():
+                import time
+
+                if int(time.time()) > int(x_val):
+                    evidence.append(
+                        AuthenticationEvidence(
+                            "expiration_status",
+                            (
+                                f"Signature expiration timestamp (x={x_val}) has elapsed at "
+                                "analysis time. Signatures expire post-delivery; historical "
+                                "validity depends on receipt records or ARC."
+                            ),
+                        )
+                    )
 
         if not domain or not selector:
             return DKIMResult(
@@ -154,6 +189,48 @@ class DKIMVerifier:
 
         key_dns_name = f"{selector}._domainkey.{domain}"
         evidence.append(AuthenticationEvidence("public_key_dns", key_dns_name))
+
+        has_mock_record = (
+            hasattr(self.resolver, "records_map")
+            and (key_dns_name.lower().rstrip("."), "TXT") in self.resolver.records_map
+        )
+        if is_reserved_test_domain(domain) and not has_mock_record:
+            return DKIMResult(
+                status="unavailable",
+                evidence=evidence,
+                relevant_domain=domain,
+                selector=selector,
+                algorithm=algo,
+                canonicalization=canon,
+                signed_headers=h_tags,
+                body_hash=body_hash,
+                public_key_record=None,
+                raw_signature_header=raw_header,
+                error_or_limitation=(
+                    f"Domain '{domain}' is an RFC 2606/6761 reserved test domain; "
+                    "independent DKIM public key lookup is not applicable."
+                ),
+                verification_type="reserved_test_domain",
+            )
+
+        if is_offline and not has_mock_record:
+            return DKIMResult(
+                status="unavailable",
+                evidence=evidence,
+                relevant_domain=domain,
+                selector=selector,
+                algorithm=algo,
+                canonicalization=canon,
+                signed_headers=h_tags,
+                body_hash=body_hash,
+                public_key_record=None,
+                raw_signature_header=raw_header,
+                error_or_limitation=(
+                    f"Domain '{domain}' public key lookup not performed; strict offline mode "
+                    "prohibits outbound DNS resolution."
+                ),
+                verification_type="offline_skipped",
+            )
 
         # Check if DNS resolver finds key record first for evidence
         key_recs, obs = self.resolver.resolve_txt(key_dns_name)

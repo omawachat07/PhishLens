@@ -2,12 +2,13 @@
   {
     "sample_id": "PHISH-01",
     "ground_truth": "PHISHING",
-    "verdict": "SUSPICIOUS",
-    "risk_score": 45.0,
+    "verdict": "LIKELY_PHISHING",
+    "risk_score": 70.0,
     "confidence": "HIGH",
-    "findings_count": 2,
+    "findings_count": 3,
     "findings": [
       "URL-LOOKALIKE-002 (HIGH)",
+      "URL-CRED-PATH-001 (HIGH)",
       "HDR-BRAND-001 (HIGH)"
     ],
     "category": "Credential Phishing"
@@ -41,12 +42,13 @@
   {
     "sample_id": "PHISH-04",
     "ground_truth": "PHISHING",
-    "verdict": "SUSPICIOUS",
-    "risk_score": 50.0,
+    "verdict": "LIKELY_PHISHING",
+    "risk_score": 75.0,
     "confidence": "HIGH",
-    "findings_count": 3,
+    "findings_count": 4,
     "findings": [
       "URL-MISMATCH-001 (HIGH)",
+      "URL-CRED-PATH-001 (HIGH)",
       "HDR-BRAND-002 (HIGH)",
       "URL-TLD-001 (LOW)"
     ],
@@ -123,14 +125,13 @@
     "sample_id": "PHISH-10",
     "ground_truth": "PHISHING",
     "verdict": "LIKELY_PHISHING",
-    "risk_score": 100.0,
+    "risk_score": 81.2,
     "confidence": "HIGH",
-    "findings_count": 6,
+    "findings_count": 5,
     "findings": [
       "URL-LOOKALIKE-003 (CRITICAL)",
       "URL-IDN-002 (HIGH)",
       "URL-HOMOGLYPH-001 (HIGH)",
-      "HDR-BRAND-001 (HIGH)",
       "HDR-BRAND-002 (HIGH)",
       "URL-IDN-001 (INFO)"
     ],
@@ -149,7 +150,7 @@
   {
     "sample_id": "BENIGN-02",
     "ground_truth": "BENIGN",
-    "verdict": "LIKELY_LEGITIMATE",
+    "verdict": "INCONCLUSIVE",
     "risk_score": 0.0,
     "confidence": "MEDIUM",
     "findings_count": 0,
@@ -159,7 +160,7 @@
   {
     "sample_id": "BENIGN-03",
     "ground_truth": "BENIGN",
-    "verdict": "LIKELY_LEGITIMATE",
+    "verdict": "INCONCLUSIVE",
     "risk_score": 0.0,
     "confidence": "MEDIUM",
     "findings_count": 0,
@@ -169,7 +170,7 @@
   {
     "sample_id": "BENIGN-04",
     "ground_truth": "BENIGN",
-    "verdict": "LIKELY_LEGITIMATE",
+    "verdict": "INCONCLUSIVE",
     "risk_score": 0.0,
     "confidence": "MEDIUM",
     "findings_count": 0,
@@ -179,19 +180,19 @@
   {
     "sample_id": "BENIGN-05",
     "ground_truth": "BENIGN",
-    "verdict": "LIKELY_LEGITIMATE",
-    "risk_score": 10.0,
+    "verdict": "INCONCLUSIVE",
+    "risk_score": 3.0,
     "confidence": "MEDIUM",
     "findings_count": 1,
     "findings": [
-      "HDR-ID-002 (MEDIUM)"
+      "HDR-ID-002 (LOW)"
     ],
     "category": "Mailing List Distribution"
   },
   {
     "sample_id": "BENIGN-06",
     "ground_truth": "BENIGN",
-    "verdict": "LIKELY_LEGITIMATE",
+    "verdict": "INCONCLUSIVE",
     "risk_score": 10.0,
     "confidence": "MEDIUM",
     "findings_count": 1,
@@ -203,7 +204,7 @@
   {
     "sample_id": "BENIGN-07",
     "ground_truth": "BENIGN",
-    "verdict": "LIKELY_LEGITIMATE",
+    "verdict": "INCONCLUSIVE",
     "risk_score": 0.0,
     "confidence": "MEDIUM",
     "findings_count": 0,
@@ -213,7 +214,7 @@
   {
     "sample_id": "BENIGN-08",
     "ground_truth": "BENIGN",
-    "verdict": "LIKELY_LEGITIMATE",
+    "verdict": "INCONCLUSIVE",
     "risk_score": 0.0,
     "confidence": "MEDIUM",
     "findings_count": 0,
@@ -223,7 +224,7 @@
   {
     "sample_id": "BENIGN-09",
     "ground_truth": "BENIGN",
-    "verdict": "LIKELY_LEGITIMATE",
+    "verdict": "INCONCLUSIVE",
     "risk_score": 0.0,
     "confidence": "MEDIUM",
     "findings_count": 0,

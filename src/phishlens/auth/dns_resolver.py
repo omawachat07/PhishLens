@@ -345,3 +345,35 @@ class MockDNSResolver(BaseDNSResolver):
         )
         self.observations.append(obs)
         return records, obs
+
+
+class ZeroNetworkDNSResolver(BaseDNSResolver):
+    """
+    Defensive resolver asserting absolute zero network or DNS resolution.
+
+    Raises an AssertionError immediately if any DNS lookup method is invoked,
+    providing mathematical and testable proof of offline zero-resolution guarantees.
+    """
+
+    def resolve_txt(self, qname: str) -> Tuple[List[str], DNSObservation]:
+        raise AssertionError(
+            f"ZeroNetworkDNSResolver: resolve_txt('{qname}') attempted in strict offline mode."
+        )
+
+    def resolve_a(self, qname: str) -> Tuple[List[str], DNSObservation]:
+        raise AssertionError(
+            f"ZeroNetworkDNSResolver: resolve_a('{qname}') attempted in strict offline mode."
+        )
+
+    def resolve_aaaa(self, qname: str) -> Tuple[List[str], DNSObservation]:
+        raise AssertionError(
+            f"ZeroNetworkDNSResolver: resolve_aaaa('{qname}') attempted in strict offline mode."
+        )
+
+    def resolve_mx(self, qname: str) -> Tuple[List[Tuple[int, str]], DNSObservation]:
+        raise AssertionError(
+            f"ZeroNetworkDNSResolver: resolve_mx('{qname}') attempted in strict offline mode."
+        )
+
+    def get_observations(self) -> List[DNSObservation]:
+        return []

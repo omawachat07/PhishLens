@@ -53,6 +53,61 @@ def normalize_homoglyphs(text: str) -> str:
     return "".join(HOMOGLYPH_MAP.get(c, c) for c in text)
 
 
+# ASCII / leetspeak confusable substitutions commonly used in brand impersonation
+ASCII_CONFUSABLES: dict[str, str] = {
+    "0": "o",
+    "1": "l",
+    "@": "a",
+    "$": "s",
+    "v": "u",
+}
+
+
+def normalize_ascii_confusables(text: str) -> str:
+    """Normalize common ASCII leetspeak substitutions (e.g. 0->o, 1->l)."""
+    return "".join(ASCII_CONFUSABLES.get(c, c) for c in text.lower())
+
+
+def match_brand_token(
+    token: str,
+    brand_lower: str,
+    product_suffixes: set[str],
+) -> tuple[bool, str, str]:
+    """
+    Check if a candidate token matches a target brand name either exactly,
+    via ASCII confusable substitution (e.g. 0->o, 1->l), or combined with
+    a product/edition suffix (e.g. micros0ft365 -> brand 'microsoft' + suffix '365').
+
+    Returns:
+    (is_match, matched_suffix, match_technique)
+    """
+    t_lower = token.lower()
+    if t_lower == brand_lower:
+        return True, "", "exact"
+
+    # Check with product/edition suffixes (e.g. 365, 360, pro)
+    for s in product_suffixes:
+        if t_lower.endswith(s) and len(t_lower) > len(s):
+            base = t_lower[: -len(s)]
+            if base == brand_lower:
+                return True, s, "brand_suffix"
+            norm_base = normalize_ascii_confusables(base)
+            if norm_base == brand_lower:
+                return True, s, "ascii_confusable_suffix"
+
+    # Direct ASCII confusable substitution
+    norm_t = normalize_ascii_confusables(t_lower)
+    if norm_t == brand_lower:
+        return True, "", "ascii_confusable"
+
+    # Levenshtein edit distance <= 1 for brand base
+    if len(brand_lower) >= 4 and len(norm_t) >= 4:
+        if damerau_levenshtein_distance(norm_t, brand_lower) <= 1:
+            return True, "", "typosquatting_near"
+
+    return False, "", ""
+
+
 class LookalikeDetector:
     """
     Analyzes domains against a configured brand watchlist for lookalike characteristics.
@@ -153,10 +208,10 @@ class LookalikeDetector:
                         )
                     )
 
-            # 4. Combosquatting / Hyphenated & Keyword Brand Impersonation
-            # Pairing a protected brand with keywords (e.g. paypal-security-update, apple-support)
+            # 4. Combosquatting / ASCII Confusables / Hyphenated & Keyword Brand Impersonation
             combosquatting_detected = False
             combo_reason = ""
+            combo_match_type = "combosquatting"
             combo_keywords = {
                 "security",
                 "secure",
@@ -179,50 +234,101 @@ class LookalikeDetector:
                 "password",
                 "protect",
                 "id",
+                "check",
+                "audit",
+                "mailbox",
+                "admin",
+                "access",
+                "office",
+                "365",
             }
+            product_suffixes = {"365", "360", "24", "pro", "plus", "one", "online"}
 
-            # 4a. Hyphen-separated combosquatting (e.g. paypal-security-update)
+            # 4a. Product suffix on candidate domain itself (e.g., micros0ft365, microsoft365)
+            is_m, sfx, tech = match_brand_token(candidate_domain, brand_lower, product_suffixes)
+            if is_m and sfx and candidate_domain != brand_lower:
+                m_type = (
+                    "ascii_lookalike_combosquatting"
+                    if ("ascii" in tech or sfx)
+                    else "combosquatting"
+                )
+                explanation = (
+                    f"Domain label '{candidate_domain}' targets protected brand '{brand}'"
+                    + (f" with product suffix '{sfx}'" if sfx else "")
+                    + (f" using ASCII confusable substitution ({tech})" if "ascii" in tech else "")
+                    + "."
+                )
+                matches.append(
+                    LookalikeMatch(
+                        matched_brand=brand,
+                        target_domain=target_hostname,
+                        candidate_label=candidate_domain,
+                        match_type=m_type,
+                        similarity_distance=0,
+                        is_impersonation_suspect=True,
+                        explanation=explanation,
+                    )
+                )
+                continue
+
+            # 4b. Hyphen-separated combosquatting (e.g., micros0ft365-account-check)
             if "-" in candidate_domain:
                 domain_parts = candidate_domain.split("-")
                 matched_brand_token = None
+                token_sfx = ""
+                token_tech = ""
                 for part in domain_parts:
-                    if part == brand_lower:
+                    is_tok_m, tok_sfx, tok_tech = match_brand_token(
+                        part, brand_lower, product_suffixes
+                    )
+                    if is_tok_m:
                         matched_brand_token = part
-                        break
-                    elif (
-                        len(part) >= 3
-                        and damerau_levenshtein_distance(part, brand_lower)
-                        <= self.config.levenshtein_threshold
-                    ):
-                        matched_brand_token = part
+                        token_sfx = tok_sfx
+                        token_tech = tok_tech
                         break
 
                 if matched_brand_token and candidate_domain != brand_lower:
                     other_parts = [p for p in domain_parts if p != matched_brand_token]
                     combosquatting_detected = True
+                    combo_match_type = (
+                        "ascii_lookalike_combosquatting"
+                        if ("ascii" in token_tech or token_sfx)
+                        else "combosquatting"
+                    )
                     combo_reason = (
                         f"Domain label '{candidate_domain}' combines protected brand '{brand}' "
                         f"(token '{matched_brand_token}') with secondary terms "
                         f"({', '.join(other_parts)}) in a combosquatting pattern."
                     )
 
-            # 4b. Suffix / Prefix keyword combosquatting (e.g. paypalsecurity, applelogin)
+            # 4c. Suffix / Prefix keyword or product combosquatting (e.g., paypalsecurity)
             if not combosquatting_detected:
-                if candidate_domain.startswith(brand_lower):
-                    remainder = candidate_domain[len(brand_lower) :]
-                    if remainder in combo_keywords:
+                norm_ascii_domain = normalize_ascii_confusables(candidate_domain)
+                if norm_ascii_domain.startswith(brand_lower):
+                    remainder = norm_ascii_domain[len(brand_lower) :]
+                    if remainder in combo_keywords or remainder in product_suffixes:
                         combosquatting_detected = True
-                        combo_reason = (
-                            f"Domain label '{candidate_domain}' appends sensitive keyword "
-                            f"'{remainder}' to brand '{brand}' in a combosquatting pattern."
+                        is_confusable = candidate_domain != norm_ascii_domain
+                        combo_match_type = (
+                            "ascii_lookalike_combosquatting" if is_confusable else "combosquatting"
                         )
-                elif candidate_domain.endswith(brand_lower):
-                    prefix = candidate_domain[: -len(brand_lower)]
+                        combo_reason = (
+                            f"Domain label '{candidate_domain}' combines brand '{brand}' with "
+                            f"keyword/product suffix '{remainder}' in a combosquatting pattern."
+                            + (" (Uses ASCII confusable substitution.)" if is_confusable else "")
+                        )
+                elif norm_ascii_domain.endswith(brand_lower):
+                    prefix = norm_ascii_domain[: -len(brand_lower)]
                     if prefix in combo_keywords or prefix in {"my", "the", "e"}:
                         combosquatting_detected = True
+                        is_confusable = candidate_domain != norm_ascii_domain
+                        combo_match_type = (
+                            "ascii_lookalike_combosquatting" if is_confusable else "combosquatting"
+                        )
                         combo_reason = (
                             f"Domain label '{candidate_domain}' prepends sensitive keyword "
                             f"'{prefix}' to brand '{brand}' in a combosquatting pattern."
+                            + (" (Uses ASCII confusable substitution.)" if is_confusable else "")
                         )
 
             if combosquatting_detected:
@@ -231,7 +337,7 @@ class LookalikeDetector:
                         matched_brand=brand,
                         target_domain=target_hostname,
                         candidate_label=candidate_domain,
-                        match_type="combosquatting",
+                        match_type=combo_match_type,
                         similarity_distance=0,
                         is_impersonation_suspect=True,
                         explanation=combo_reason,

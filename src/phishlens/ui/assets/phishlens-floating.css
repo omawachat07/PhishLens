@@ -1,0 +1,160 @@
+/* PhishLens Floating UI — Professional Human-Crafted Workbench Theme */
+
+/* Root portal container attached to body outside scrollable cards */
+#phishlens-floating-portal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    z-index: 999999;
+    pointer-events: none;
+}
+
+/* Base floating element */
+.phishlens-floating {
+    position: fixed;
+    pointer-events: auto;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1D2935;
+    opacity: 0;
+    transform: scale(0.97);
+    transition: opacity 0.14s cubic-bezier(0.16, 1, 0.3, 1), transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+    box-sizing: border-box;
+}
+
+.phishlens-floating.phishlens-floating-visible {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* Floating Smart Tooltip */
+.phishlens-floating-tooltip {
+    background: #172B3A;
+    color: #F8FAFC;
+    border: 1px solid #203C4D;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    box-shadow: 0 4px 12px rgba(23, 43, 58, 0.15);
+    max-width: 320px;
+    word-break: break-word;
+}
+
+/* Floating Contextual Popover */
+.phishlens-floating-popover {
+    background: #FFFFFF;
+    color: #1D2935;
+    border: 1px solid #DDE4E5;
+    border-radius: 8px;
+    padding: 16px 18px;
+    box-shadow: 0 10px 25px -4px rgba(23, 43, 58, 0.12), 0 4px 6px -2px rgba(23, 43, 58, 0.05);
+    min-width: 280px;
+    max-width: 460px;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+/* Floating URL Intelligence Detail Panel */
+.phishlens-floating-url-panel {
+    background: #FFFFFF;
+    color: #1D2935;
+    border: 1px solid #DDE4E5;
+    border-top: 3px solid #176B67;
+    border-radius: 8px;
+    padding: 18px 20px;
+    box-shadow: 0 12px 30px -4px rgba(23, 43, 58, 0.14), 0 4px 8px -2px rgba(23, 43, 58, 0.06);
+    width: 460px;
+    max-width: 92vw;
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+/* Floating Evidence Inspection Panel */
+.phishlens-floating-evidence-panel {
+    background: #FFFFFF;
+    color: #1D2935;
+    border: 1px solid #DDE4E5;
+    border-top: 3px solid #28658A;
+    border-radius: 8px;
+    padding: 18px 20px;
+    box-shadow: 0 12px 30px -4px rgba(23, 43, 58, 0.14), 0 4px 8px -2px rgba(23, 43, 58, 0.06);
+    width: 480px;
+    max-width: 92vw;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+/* Floating Arrow */
+.phishlens-floating-arrow {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: #FFFFFF;
+    border: 1px solid #DDE4E5;
+    transform: rotate(45deg);
+    pointer-events: none;
+    z-index: -1;
+}
+
+/* Floating Dropdown Menu */
+.phishlens-floating-dropdown {
+    background: #FFFFFF;
+    border: 1px solid #DDE4E5;
+    border-radius: 6px;
+    padding: 4px;
+    box-shadow: 0 8px 20px rgba(23, 43, 58, 0.10);
+    min-width: 200px;
+}
+.phishlens-floating-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 4px;
+    color: #1D2935;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.phishlens-floating-dropdown-item:hover, .phishlens-floating-dropdown-item:focus {
+    background-color: #EEF2F1;
+    color: #176B67;
+    outline: none;
+}
+
+/* Interactive trigger styling */
+.floating-trigger {
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.floating-trigger:hover {
+    filter: brightness(0.95);
+}
+.floating-trigger:focus-visible {
+    outline: 2px solid #176B67;
+    outline-offset: 2px;
+}
+
+/* Risk score badge typography — strictly scoped to badge and direct denominator */
+.risk-score-badge,
+.risk-score-badge > span {
+    color: #000000 !important;
+}
+
+/* Guard: Ensure tooltips and popovers never inherit badge text overrides */
+.phishlens-floating-tooltip {
+    color: #F8FAFC !important;
+}
+.phishlens-floating-tooltip strong {
+    color: #F8FAFC !important;
+}
+.phishlens-floating-tooltip code {
+    color: #38BDF8 !important;
+}

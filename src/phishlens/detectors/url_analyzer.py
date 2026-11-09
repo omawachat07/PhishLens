@@ -26,7 +26,7 @@ from phishlens.core.url_models import (
 )
 from phishlens.detectors.domain_intelligence import DomainIntelligenceEngine
 from phishlens.detectors.lookalike_detector import LookalikeDetector
-from phishlens.parsers.url_extractor import URLExtractor
+from phishlens.parsers.url_extractor import URLExtractor, normalize_defanged_url
 from phishlens.parsers.url_parser import SafeURLParser
 
 
@@ -65,12 +65,22 @@ class URLAnalyzer:
 
     def analyze_urls(self, raw_urls: List[str]) -> URLAnalysisReport:
         """
-        Analyze a pre-extracted list of raw URL strings.
+        Analyze a pre-extracted list of raw URL strings, normalizing defanged URLs.
         """
-        extracted = [
-            ExtractedURL(raw_url=u, source_location="direct_input", normalized_url=u)
-            for u in raw_urls
-        ]
+        extracted: List[ExtractedURL] = []
+        for u in raw_urls:
+            u_clean = u.strip()
+            if not u_clean:
+                continue
+            norm, is_def = normalize_defanged_url(u_clean)
+            extracted.append(
+                ExtractedURL(
+                    raw_url=u_clean,
+                    source_location="direct_input",
+                    is_defanged=is_def,
+                    normalized_url=norm,
+                )
+            )
         return self._process_extracted_urls(extracted)
 
     def _process_extracted_urls(self, extracted_list: List[ExtractedURL]) -> URLAnalysisReport:
@@ -106,6 +116,7 @@ class URLAnalyzer:
             findings.extend(url_findings)
 
         # Generate summary statistics
+        unique_rules = {f.finding_id for f in findings}
         summary = {
             "total_extracted": len(extracted_list),
             "unique_urls": len(seen_raw_urls),
@@ -113,7 +124,9 @@ class URLAnalyzer:
             "impersonation_suspects": sum(
                 1 for m in lookalike_matches if m.is_impersonation_suspect
             ),
-            "findings_count": len(findings),
+            "total_finding_observations": len(findings),
+            "unique_findings_count": len(unique_rules),
+            "findings_count": len(unique_rules),
         }
 
         return URLAnalysisReport(
@@ -461,7 +474,7 @@ class URLAnalyzer:
                             source_location=loc,
                         )
                     )
-                elif lk.match_type == "combosquatting":
+                elif lk.match_type in ("combosquatting", "ascii_lookalike_combosquatting"):
                     findings.append(
                         URLFinding(
                             finding_id="URL-LOOKALIKE-004",
@@ -549,5 +562,158 @@ class URLAnalyzer:
                         )
                 except (ValueError, KeyError):
                     pass
+
+        # 13b. Branded Call-to-Action (CTA) Destination Mismatch
+        if extracted.anchor_text and extracted.source_location == "html_anchor_href":
+            anchor_text = extracted.anchor_text.strip()
+            anchor_lower = anchor_text.lower()
+            dest_host = (parsed.hostname or "").lower()
+
+            is_unsub = (
+                getattr(extracted, "context_type", "") == "unsubscribe"
+                or extracted.source_location.startswith("header:list-unsubscribe")
+                or any(
+                    u in anchor_lower
+                    for u in (
+                        "unsubscribe",
+                        "opt out",
+                        "opt-out",
+                        "email preferences",
+                        "manage preferences",
+                        "abmelden",
+                        "désabonner",
+                    )
+                )
+            )
+            if not is_unsub and dest_host:
+                cta_action_keywords = (
+                    "token",
+                    "digital token",
+                    "update",
+                    "verify",
+                    "verification",
+                    "security",
+                    "suspend",
+                    "suspended",
+                    "login",
+                    "log in",
+                    "sign in",
+                    "confirm",
+                    "account",
+                    "reactivate",
+                    "unlock",
+                    "restore",
+                    "review",
+                    "password",
+                    "alert",
+                    "validate",
+                    "validation",
+                    "immediate action",
+                )
+                has_action_kw = any(
+                    re.search(rf"\b{re.escape(kw)}\b", anchor_lower) for kw in cta_action_keywords
+                )
+
+                for brand in self.config.target_brands:
+                    brand_lower = brand.lower()
+                    if re.search(rf"\b{re.escape(brand_lower)}\b", anchor_lower):
+                        legit_domains = self.config.brand_legitimate_domains.get(
+                            brand_lower, (f"{brand_lower}.com",)
+                        )
+                        is_dest_legit = any(
+                            dest_host == d or dest_host.endswith(f".{d}") for d in legit_domains
+                        )
+                        if not is_dest_legit:
+                            findings.append(
+                                URLFinding(
+                                    finding_id="URL-CTA-001",
+                                    category="CONTEXTUAL_MISMATCH",
+                                    severity="HIGH" if has_action_kw else "MEDIUM",
+                                    confidence="HIGH",
+                                    title=(
+                                        f"Branded Call-to-Action ('{brand.upper()}') "
+                                        "Routes to Unrelated Destination"
+                                    ),
+                                    explanation=(
+                                        f"Anchor text '{anchor_text}' references brand "
+                                        f"'{brand.upper()}'"
+                                        + (
+                                            " with sensitive account actions"
+                                            if has_action_kw
+                                            else ""
+                                        )
+                                        + f", but routes to destination host '{dest_host}' "
+                                        f"which is not a recognized domain for {brand.upper()}."
+                                    ),
+                                    limitations=(
+                                        "Some third-party platforms legitimately host marketing, "
+                                        "training, or notification services. Verify whether this "
+                                        "destination is an authorized vendor for account-level "
+                                        "actions."
+                                    ),
+                                    evidence=[
+                                        {
+                                            "anchor_text": anchor_text,
+                                            "claimed_brand": brand,
+                                            "destination_host": dest_host,
+                                            "has_action_keywords": has_action_kw,
+                                        }
+                                    ],
+                                    defanged_url=defanged,
+                                    source_location=loc,
+                                )
+                            )
+                            break
+
+        # 14. Unencrypted Cleartext HTTP Credential/Login Transmission Path
+        path_lower = (parsed.path or "").lower()
+        query_lower = (parsed.query or "").lower()
+        cred_keywords = (
+            "/login",
+            "/signin",
+            "/auth",
+            "/verify",
+            "/account",
+            "/password",
+            "/credential",
+            "/banking",
+            "/security",
+            "/update",
+            "/session",
+            "login.php",
+            "signin.php",
+            "auth.php",
+            "verify.php",
+        )
+        has_cred_path = any(kw in path_lower for kw in cred_keywords) or any(
+            f"action={kw}" in query_lower or f"dest={kw}" in query_lower
+            for kw in ("login", "signin", "auth", "verify", "password")
+        )
+        if parsed.scheme == "http" and has_cred_path:
+            findings.append(
+                URLFinding(
+                    finding_id="URL-CRED-PATH-001",
+                    category="CREDENTIAL_RISK",
+                    severity="HIGH",
+                    confidence="HIGH",
+                    title="Unencrypted Cleartext HTTP Credential/Login Path",
+                    explanation=(
+                        f"URL routes sensitive credential/authentication keywords over unencrypted "
+                        f"cleartext HTTP (path: '{parsed.path}'). Modern legitimate authentication "
+                        "strictly requires TLS/HTTPS."
+                    ),
+                    limitations="Evaluated purely on static URL structure and path keywords.",
+                    evidence=[
+                        {
+                            "scheme": parsed.scheme,
+                            "path": parsed.path,
+                            "query": parsed.query,
+                            "destination_host": parsed.hostname,
+                        }
+                    ],
+                    defanged_url=defanged,
+                    source_location=loc,
+                )
+            )
 
         return findings

@@ -89,6 +89,7 @@ ignore = ["S101"] # assert used in tests
 
 [tool.ruff.lint.per-file-ignores]
 "src/phishlens/ui/*" = ["E501", "E402"]
+"src/phishlens/detection_lab/catalog.py" = ["E501"]
 "tests/fixtures/*" = ["E501", "I001"]
 "scripts/*" = ["E501", "S310", "F841"]
 "tests/*" = ["S104"]

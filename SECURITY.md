@@ -27,7 +27,10 @@ The platform operates under the following strict guarantees:
 
 ## 2. Reporting a Vulnerability
 
-If you discover a security vulnerability within PhishLens, please report it responsibly:
-- **Email**: `security-team@phishlens.local`
-- Please provide a detailed description of the vulnerability, reproduction steps, and proof of concept if applicable.
-- Do not publicly disclose vulnerabilities until they have been addressed.
+If you discover a security vulnerability or boundary defect within PhishLens, please report it responsibly:
+
+- **Private Reporting**: Open a private advisory via GitHub Security Advisories at [https://github.com/omawachat07/PhishLens/security/advisories/new](https://github.com/omawachat07/PhishLens/security/advisories/new).
+- **Security Contact**: Alternatively, contact the maintainer directly via GitHub or at `omawachat07@gmail.com`.
+- Please provide a detailed description of the vulnerability, reproduction steps, affected versions, and a proof of concept if applicable.
+- We will acknowledge receipt within 48 hours and coordinate a coordinated disclosure timeline.
+- Please do not publicly disclose vulnerabilities until a patch has been released.

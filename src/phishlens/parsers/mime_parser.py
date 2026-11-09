@@ -3,10 +3,11 @@ MIME parser subsystem: safe traversal of MIME entities, attachment identificatio
 boundary defect detection, and payload hashing.
 """
 
+import contextlib
 import email
 import email.policy
 import hashlib
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from phishlens.core.exceptions import MIMELimitExceededError
 from phishlens.core.models import MIMEPart, ParsingIssue, SafetyLimits
@@ -57,20 +58,106 @@ class MIMEParser:
 
         is_multipart = msg.is_multipart()
 
-        # Traverse all parts with count safety enforcement
+        # Traverse all parts hierarchically with count safety enforcement
         part_counter = 0
-        for part in msg.walk():
+
+        def _traverse(msg_part: Any, parent_id: Optional[int]) -> None:
+            nonlocal part_counter
             part_counter += 1
             if part_counter > self.limits.max_mime_parts:
                 raise MIMELimitExceededError(part_counter, self.limits.max_mime_parts)
 
-            parsed_part = self._parse_single_part(part, part_counter - 1, warnings)
+            current_id = part_counter - 1
+            parsed_part = self._parse_single_part(
+                msg_part, current_id, warnings, parent_part_id=parent_id
+            )
             parts.append(parsed_part)
+
+            if msg_part.is_multipart():
+                try:
+                    for subpart in msg_part.iter_parts():
+                        _traverse(subpart, current_id)
+                except MIMELimitExceededError:
+                    raise
+                except Exception as exc:
+                    warnings.append(
+                        ParsingIssue(
+                            level="WARNING",
+                            message=(
+                                f"Failed to iterate multipart children in part {current_id}: {exc}"
+                            ),
+                            byte_offset=current_id,
+                        )
+                    )
+
+        _traverse(msg, None)
+
+        # Resilient recovery for malformed multipart with missing/unseparated boundaries
+        if len(parts) == 1 and parts[0].content_type.startswith("multipart/"):
+            container_payload = parts[0].raw_payload_bytes
+            if not container_payload:
+                with contextlib.suppress(Exception):
+                    payload = msg.get_payload(decode=True)
+                    if isinstance(payload, bytes):
+                        container_payload = payload
+                    elif isinstance(payload, str):
+                        container_payload = payload.encode("utf-8", errors="replace")
+
+            if container_payload and container_payload.strip():
+                warnings.append(
+                    ParsingIssue(
+                        level="WARNING",
+                        message=(
+                            f"Declared multipart message ({parts[0].content_type}) lacked "
+                            "valid boundary delimiters; recovered unseparated body payload."
+                        ),
+                        byte_offset=0,
+                    )
+                )
+                sample = container_payload[:2048].lower()
+                is_html_payload = bool(
+                    b"<html" in sample
+                    or b"<!doctype" in sample
+                    or b"<body" in sample
+                    or b"<p" in sample
+                    or b"<div" in sample
+                    or b"<table" in sample
+                )
+                recovered_ct = "text/html" if is_html_payload else "text/plain"
+                payload_sha = hashlib.sha256(container_payload).hexdigest()
+                parts.append(
+                    MIMEPart(
+                        part_id=1,
+                        content_type=recovered_ct,
+                        charset=parts[0].charset or "utf-8",
+                        content_disposition="inline",
+                        filename=None,
+                        size_bytes=len(container_payload),
+                        sha256=payload_sha,
+                        transfer_encoding=parts[0].transfer_encoding,
+                        is_attachment=False,
+                        is_multipart=False,
+                        raw_payload_bytes=container_payload,
+                        errors=[],
+                        is_recovered=True,
+                        recovery_source="unseparated_multipart_payload",
+                        recovery_note=(
+                            f"Synthesized {recovered_ct} inline part recovered from malformed "
+                            f"{parts[0].content_type} payload lacking boundary delimiters."
+                        ),
+                        parent_part_id=0,
+                        is_inline=True,
+                    )
+                )
 
         return parts, is_multipart, warnings, errors
 
     def _parse_single_part(
-        self, part: email.message.EmailMessage, part_id: int, warnings: List[ParsingIssue]
+        self,
+        part: Any,
+        part_id: int,
+        warnings: List[ParsingIssue],
+        parent_part_id: Optional[int] = None,
     ) -> MIMEPart:
         """Extract metadata and payload safely from a single MIME part."""
         self._collect_defects(part, warnings, part_id=part_id)
@@ -82,8 +169,25 @@ class MIMEParser:
         transfer_encoding = part.get("Content-Transfer-Encoding", "").strip().lower() or None
         is_multipart = part.is_multipart()
 
+        raw_cid = part.get("Content-ID")
+        content_id = raw_cid.strip("<> \t\r\n") if raw_cid else None
+        is_inline = (content_disposition == "inline") or (content_id is not None)
+
+        valid_encodings = {"7bit", "8bit", "binary", "quoted-printable", "base64"}
+        if transfer_encoding and transfer_encoding not in valid_encodings:
+            warnings.append(
+                ParsingIssue(
+                    level="WARNING",
+                    message=(
+                        f"Non-standard or unrecognized Content-Transfer-Encoding "
+                        f"'{transfer_encoding}' declared in part {part_id}."
+                    ),
+                    byte_offset=part_id,
+                )
+            )
+
         is_attachment = content_disposition == "attachment" or (
-            filename is not None and len(filename.strip()) > 0
+            filename is not None and len(filename.strip()) > 0 and not is_inline
         )
 
         raw_payload_bytes = b""
@@ -122,6 +226,9 @@ class MIMEParser:
             is_multipart=is_multipart,
             raw_payload_bytes=raw_payload_bytes,
             errors=part_errors,
+            parent_part_id=parent_part_id,
+            content_id=content_id,
+            is_inline=is_inline,
         )
 
     def _collect_defects(
