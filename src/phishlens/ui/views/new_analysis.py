@@ -1,5 +1,6 @@
 """
-Email Investigation Workbench View (Milestone M9).
+Email Investigation Workbench View.
+Provides email ingestion, configuration, and forensic pipeline execution.
 """
 
 from pathlib import Path
@@ -19,14 +20,15 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
     """Render email ingestion, configuration, and analysis workbench."""
     render_top_bar("Email Investigation")
 
-    st.title("🔬 Email Investigation Workbench")
+    st.title("Email Investigation Workbench")
     st.caption("Upload or paste raw RFC 5322 message bytes for deterministic forensic evaluation.")
 
     tab_upload, tab_paste, tab_demo = st.tabs(
-        ["📁 Upload .eml File", "📝 Paste Raw Email Text", "⚡ 1-Click Synthetic Demo Scenarios"]
+        ["Upload .eml File", "Paste Raw RFC 5322", "Synthetic Demonstration Scenarios"]
     )
 
     raw_payload: Optional[bytes] = None
+    source_type: str = "pasted_rfc5322"
 
     with tab_upload:
         uploaded_file = st.file_uploader(
@@ -36,6 +38,9 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
         )
         if uploaded_file is not None:
             raw_payload = uploaded_file.read()
+            source_type = "uploaded_eml"
+            st.session_state["is_synthetic_demo"] = False
+            st.session_state.pop("loaded_demo_bytes", None)
             st.success(f"File '{uploaded_file.name}' loaded ({len(raw_payload):,} bytes).")
 
     with tab_paste:
@@ -46,10 +51,19 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
         )
         if pasted_text.strip() and raw_payload is None:
             raw_payload = pasted_text.encode("utf-8")
+            source_type = "pasted_rfc5322"
+            st.session_state["is_synthetic_demo"] = False
+            st.session_state.pop("loaded_demo_bytes", None)
 
     with tab_demo:
+        st.info(
+            "**Synthetic Demonstration Scenarios (Educational Sandbox)**:\n\n"
+            "These pre-configured scenarios demonstrate specific phishing techniques and legitimate email baselines. "
+            "To preserve case history integrity, synthetic examples run in an **ephemeral sandbox** and are "
+            "**never saved to your production case history**."
+        )
         st.markdown(
-            "##### Pre-configured synthetic scenarios (100% safe, offline, zero-execution):"
+            "##### Choose a pre-configured synthetic scenario (100% safe, offline, zero-execution):"
         )
         demo_scenarios = {
             "1. Credential Phishing (Deceptive Anchor Mismatch)": {
@@ -134,18 +148,21 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
         target_fixture = fixtures_dir / demo_info["file"]
 
         if target_fixture.exists():
-            if st.button(
-                f"⚡ Load '{selected_demo_name}' into Workbench", use_container_width=True
-            ):
+            if st.button(f"Load '{selected_demo_name}' into Workbench", use_container_width=True):
                 raw_payload = target_fixture.read_bytes()
+                source_type = "synthetic_demo"
                 st.session_state["loaded_demo_bytes"] = raw_payload
+                st.session_state["is_synthetic_demo"] = True
+                st.session_state["demo_scenario_title"] = selected_demo_name
                 st.success(
-                    f"Loaded '{demo_info['file']}' ({len(raw_payload):,} bytes). "
-                    f"Ready for analysis!"
+                    f"Loaded '{demo_info['file']}' ({len(raw_payload):,} bytes) in Ephemeral Sandbox mode. "
+                    f"Ready for analysis."
                 )
 
         if "loaded_demo_bytes" in st.session_state and raw_payload is None:
             raw_payload = st.session_state["loaded_demo_bytes"]
+            source_type = "synthetic_demo"
+            st.session_state["is_synthetic_demo"] = True
 
     st.markdown("---")
     st.subheader("Analysis Controls & Privacy Boundaries")
@@ -153,19 +170,19 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
     col1, col2 = st.columns(2)
     with col1:
         offline_toggle = st.checkbox(
-            "🔒 Force Strict Offline Mode",
+            "Strict Offline Mode",
             value=engine.offline_mode,
             help="Substitutes all live DNS lookups with synthetic records and blocks all external network queries.",
         )
     with col2:
         consent_toggle = st.checkbox(
-            "🌐 Grant Consent for External Threat Intelligence",
+            "Grant Consent for External Threat Intelligence",
             value=False,
             disabled=offline_toggle,
             help=(
-                "Explicit analyst authorization to query VirusTotal and external feeds. "
+                "Explicit authorization to query VirusTotal and external feeds. "
                 "Queries public observables only (SHA-256 hashes and stripped domains). "
-                "Email body text and attachments are NEVER transmitted."
+                "Email body text and attachments are never transmitted."
             ),
         )
 
@@ -193,9 +210,7 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
         if c_ip:
             query_types.append(ReputationQueryType.IP)
 
-    analyst_name = st.text_input("Analyst Sign-off Identifier:", value="soc_analyst_1")
-
-    if st.button("🚀 Execute Forensic Investigation", type="primary", use_container_width=True):
+    if st.button("Execute Forensic Investigation", type="primary", use_container_width=True):
         if not raw_payload:
             st.error("Please upload an .eml file or paste email text to begin analysis.")
             return
@@ -206,7 +221,7 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
             consent = (
                 ConsentRecord(
                     granted=True,
-                    analyst_id=analyst_name,
+                    analyst_id="investigator",
                     allowed_providers=["VirusTotal"],
                     allowed_query_types=query_types,
                 )
@@ -217,12 +232,30 @@ def render_new_analysis(engine: PhishLensEngine, db: InvestigationDatabase) -> N
             # Ensure engine reflects selected offline mode
             engine.offline_mode = offline_toggle
 
+            is_demo = bool(st.session_state.get("is_synthetic_demo", False))
+            save_to_db = not is_demo
+
             try:
-                report = engine.analyze(raw_payload, consent=consent, save=True)
+                report = engine.analyze(
+                    raw_payload,
+                    consent=consent,
+                    save=save_to_db,
+                    source_type=source_type,
+                )
                 st.session_state["active_case_id"] = report.case_id
+
+                if is_demo:
+                    st.session_state["ephemeral_demo_report"] = report
+                    st.session_state["is_ephemeral_demo"] = True
+                else:
+                    st.session_state["is_ephemeral_demo"] = False
+                    st.session_state.pop("ephemeral_demo_report", None)
+
                 st.session_state["nav"] = "Investigation Deep-Dive"
+                save_msg = " (Ephemeral Demo — Not Saved to History)" if is_demo else ""
                 st.success(
-                    f"Investigation complete: Case `{report.case_id}` created with verdict `{report.summary.verdict.value}`!"
+                    f"Investigation complete: Case `{report.case_id}` created with verdict "
+                    f"`{report.summary.verdict.value}`.{save_msg}"
                 )
                 st.rerun()
             except Exception as e:

@@ -38,12 +38,14 @@ class AuthenticationEngine:
         self,
         resolver: Optional[BaseDNSResolver] = None,
         trusted_gateways: Optional[Sequence[str]] = None,
+        offline_mode: bool = False,
     ):
         self.resolver = resolver or LiveDNSResolver()
         self.trusted_gateways = list(trusted_gateways or [])
-        self.spf_evaluator = SPFEvaluator(self.resolver)
-        self.dkim_verifier = DKIMVerifier(self.resolver)
-        self.dmarc_evaluator = DMARCEvaluator(self.resolver)
+        self.offline_mode = offline_mode
+        self.spf_evaluator = SPFEvaluator(self.resolver, offline_mode=offline_mode)
+        self.dkim_verifier = DKIMVerifier(self.resolver, offline_mode=offline_mode)
+        self.dmarc_evaluator = DMARCEvaluator(self.resolver, offline_mode=offline_mode)
         self.arc_analyzer = ARCAnalyzer(self.resolver)
         self.auth_results_parser = AuthResultsParser(trusted_gateways=self.trusted_gateways)
         self.rules_engine = AuthenticationRulesEngine()

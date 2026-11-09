@@ -43,7 +43,7 @@ def render_detection_lab() -> None:
     """Render the Detection Engineering Lab interface."""
     render_top_bar("Detection Engineering Lab")
 
-    st.title("🧪 Email Threat Detection Engineering Lab")
+    st.title("Email Threat Detection Engineering Lab")
     st.caption(
         "Engineer, test, evaluate, and version email threat detection rules against "
         "synthetic regression and held-out validation corpora."
@@ -54,11 +54,11 @@ def render_detection_lab() -> None:
 
     tab_catalog, tab_replay, tab_metrics, tab_fp_fn, tab_history = st.tabs(
         [
-            "📜 Rule Catalog Browser",
-            "▶️ Replay Benchmark Runner",
-            "📊 Performance & Metrics",
-            "🔬 FP / FN Investigation",
-            "📚 Version History",
+            "Rule Catalog Browser",
+            "Replay Benchmark Runner",
+            "Performance & Metrics",
+            "FP / FN Investigation",
+            "Version History",
         ]
     )
 
@@ -102,14 +102,14 @@ def render_detection_lab() -> None:
 
         for rule in filtered_rules:
             mitre_badge = (
-                f'<span style="background-color: rgba(56, 189, 248, 0.12); color: #38BDF8; '
-                f"border: 1px solid #38BDF8; padding: 2px 8px; border-radius: 4px; font-weight: 700; "
-                f'font-size: 0.72rem;">ATT&CK: {html.escape(rule.mitre_attack_id or "N/A")}</span>'
+                f'<span style="background-color: rgba(40, 101, 138, 0.10); color: #28658A; '
+                f"border: 1px solid #28658A; padding: 2px 7px; border-radius: 4px; font-weight: 600; "
+                f'font-size: 0.70rem;">ATT&CK: {html.escape(rule.mitre_attack_id or "N/A")}</span>'
             )
             version_badge = (
-                f'<span style="background-color: rgba(167, 139, 250, 0.12); color: #A78BFA; '
-                f"border: 1px solid #A78BFA; padding: 2px 8px; border-radius: 4px; font-weight: 700; "
-                f'font-size: 0.72rem;">v{html.escape(rule.version)}</span>'
+                f'<span style="background-color: rgba(23, 107, 103, 0.10); color: #176B67; '
+                f"border: 1px solid #176B67; padding: 2px 7px; border-radius: 4px; font-weight: 600; "
+                f'font-size: 0.70rem;">v{html.escape(rule.version)}</span>'
             )
 
             expander_title = (
@@ -117,12 +117,12 @@ def render_detection_lab() -> None:
             )
             with st.expander(expander_title, expanded=False):
                 header_html = (
-                    f'<div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap;">'
+                    f'<div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap;">'
                     f"{render_rule_status_pill(rule.status.value)}"
                     f"{render_severity_pill(rule.severity.value)}"
                     f"{version_badge}"
                     f"{mitre_badge}"
-                    f'<span style="color: #94A3B8; font-size: 0.76rem;">Score Impact: +{rule.score_impact:.1f} | Conf Weight: {rule.confidence_weight:.2f}</span>'
+                    f'<span style="color: #657481; font-size: 0.76rem;">Score Impact: +{rule.score_impact:.1f} | Conf Weight: {rule.confidence_weight:.2f}</span>'
                     f"</div>"
                 )
                 st.markdown(header_html, unsafe_allow_html=True)
@@ -187,7 +187,7 @@ def render_detection_lab() -> None:
             )
             filter_st = RuleLifecycleStatus.ACTIVE if "ACTIVE Rules Only" in status_filter else None
 
-        if st.button("🚀 Execute Replay Evaluation", type="primary", use_container_width=True):
+        if st.button("Execute Replay Evaluation", type="primary", use_container_width=True):
             with st.spinner(f"Replaying detection engine across {dataset_choice}..."):
                 eval_result = runner.run_evaluation(
                     dataset_type=d_type, rule_filter_status=filter_st
@@ -204,9 +204,9 @@ def render_detection_lab() -> None:
         with ds_c1:
             st.markdown(
                 """
-                <div class="soc-card">
-                    <div style="font-weight: 700; color: #A78BFA; margin-bottom: 6px;">Synthetic Regression Corpus (N=20)</div>
-                    <div style="font-size: 0.8rem; color: #CBD5E1; line-height: 1.45;">
+                <div class="workbench-card">
+                    <div style="font-weight: 600; color: #176B67; margin-bottom: 6px;">Synthetic Regression Corpus (N=20)</div>
+                    <div style="font-size: 0.8rem; color: #657481; line-height: 1.45;">
                         Controlled synthetic RFC 5322 test cases exercising specific evasion techniques
                         (credential harvesting, display spoofing, lookalike domains, double-extensions)
                         and verified benign business communications. Zero false positives expected.
@@ -218,9 +218,9 @@ def render_detection_lab() -> None:
         with ds_c2:
             st.markdown(
                 """
-                <div class="soc-card">
-                    <div style="font-weight: 700; color: #38BDF8; margin-bottom: 6px;">Independent Held-Out Corpus (N=50)</div>
-                    <div style="font-size: 0.8rem; color: #CBD5E1; line-height: 1.45;">
+                <div class="workbench-card">
+                    <div style="font-weight: 600; color: #28658A; margin-bottom: 6px;">Independent Held-Out Corpus (N=50)</div>
+                    <div style="font-size: 0.8rem; color: #657481; line-height: 1.45;">
                         Real-world emails from the Apache SpamAssassin public benchmark. 25 verified phishing
                         and 25 verified ham. Never used during rule authoring or parameter tuning.
                     </div>
@@ -337,9 +337,9 @@ def render_detection_lab() -> None:
 
         fp_tab, fn_tab, inc_tab = st.tabs(
             [
-                f"🚨 False Positives ({len(active_res.false_positives)})",
-                f"⚠️ False Negatives ({len(active_res.false_negatives)})",
-                f"🔒 Inconclusive Analysis ({len(active_res.inconclusive_cases)})",
+                f"False Positives ({len(active_res.false_positives)})",
+                f"False Negatives ({len(active_res.false_negatives)})",
+                f"Inconclusive Analysis ({len(active_res.inconclusive_cases)})",
             ]
         )
 

@@ -63,6 +63,7 @@ class HeaderCollection:
     """
 
     fields: List[HeaderField] = field(default_factory=list)
+    unparsed_preamble: Optional[str] = None
 
     def add(self, header: HeaderField) -> None:
         """Append a header field preserving sequence."""
@@ -136,6 +137,12 @@ class MIMEPart:
     is_multipart: bool = False
     raw_payload_bytes: bytes = b""
     errors: List[str] = field(default_factory=list)
+    is_recovered: bool = False
+    recovery_source: Optional[str] = None
+    recovery_note: Optional[str] = None
+    parent_part_id: Optional[int] = None
+    content_id: Optional[str] = None
+    is_inline: bool = False
 
 
 @dataclass
@@ -157,6 +164,8 @@ class MessageMetadata:
     date_parsed: Optional[datetime] = None
     message_id: Optional[str] = None
     return_path: Optional[str] = None
+    reply_to: Optional[str] = None
+    reply_to_raw: Optional[str] = None
     received_headers: List[str] = field(default_factory=list)
     auth_results_headers: List[str] = field(default_factory=list)
 
@@ -264,6 +273,13 @@ class IdentityAddress:
 class SenderIdentityAnalysis:
     """
     Comparative forensic evaluation of sender identity fields across headers.
+
+    Note on is_display_name_spoofed:
+    Indicates whether the From display name exhibits deceptive masquerading indicators:
+    either (a) an embedded email address differing from the actual sender address, or
+    (b) a brand claim paired with an unauthorized lookalike or unrelated transmitting domain.
+    Static lexical similarity indicates suspected lookalikes; it does not constitute proven
+    malicious intent or confirmed cryptographic impersonation without corroboration.
     """
 
     from_addresses: List[IdentityAddress] = field(default_factory=list)
@@ -374,6 +390,24 @@ class HeaderForensicsReport:
 # =============================================================================
 
 
+# RFC 2606 and RFC 6761 reserved special-use test domains and TLDs
+RESERVED_TEST_TLDS = frozenset({"invalid", "example", "test", "localhost"})
+
+
+def is_reserved_test_domain(domain: Optional[str]) -> bool:
+    """
+    Determine whether a domain is an RFC 2606 or RFC 6761 reserved special-use TLD.
+
+    Reserved test domains (.invalid, .example, .test, .localhost) cannot publish
+    public DNS records; independent DNS evaluation must be marked as not applicable.
+    """
+    if not domain:
+        return False
+    d = domain.strip().rstrip(".").lower()
+    tld = d.rsplit(".", 1)[-1]
+    return tld in RESERVED_TEST_TLDS
+
+
 class AuthenticationStatus(str, Enum):
     """
     Standardized email authentication status taxonomy for defensive SOC analysis.
@@ -407,7 +441,14 @@ class AuthenticationStatus(str, Enum):
             return cls.NONE
         if s in ("temperror", "timeout", "servfail", "dns_error"):
             return cls.TEMPORARY_ERROR
-        if s in ("unavailable", "unverifiable", "missing_ip", "invalid_chain"):
+        if s in (
+            "unavailable",
+            "unverifiable",
+            "missing_ip",
+            "invalid_chain",
+            "not_applicable",
+            "reserved_test_domain",
+        ):
             return cls.UNAVAILABLE
         if s in ("not_evaluated", "skipped", "offline"):
             return cls.NOT_EVALUATED

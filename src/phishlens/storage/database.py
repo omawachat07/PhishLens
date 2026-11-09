@@ -12,8 +12,6 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Any, Dict, Iterator, List, Optional
 
-from phishlens.reporting.report_generator import InvestigationReport
-
 
 class InvestigationDatabase:
     """
@@ -100,14 +98,81 @@ class InvestigationDatabase:
                 """
             )
 
-    def save_investigation(self, report: InvestigationReport) -> int:
-        """Persist a completed investigation report and associated findings."""
+    def save_investigation(self, report: Any) -> int:
+        """Persist a completed investigation report or serialized dict and associated findings."""
         with self._get_connection() as conn:
-            report_dict = report.to_dict()
+            if hasattr(report, "to_dict"):
+                report_dict = report.to_dict()
+                case_id = report.case_id
+                sha256 = report.email.sha256
+                subject = report.email.metadata.subject
+                from_addr = report.email.metadata.from_header
+                date_hdr = report.email.metadata.date
+                risk_score = report.summary.risk_score
+                verdict_val = (
+                    report.summary.verdict.value
+                    if hasattr(report.summary.verdict, "value")
+                    else str(report.summary.verdict)
+                )
+                conf_val = (
+                    report.summary.confidence.value
+                    if hasattr(report.summary.confidence, "value")
+                    else str(report.summary.confidence)
+                )
+                findings_to_persist = [
+                    (
+                        f.finding_id,
+                        f.category.value if hasattr(f.category, "value") else str(f.category),
+                        f.severity.value if hasattr(f.severity, "value") else str(f.severity),
+                        f.confidence.value if hasattr(f.confidence, "value") else str(f.confidence),
+                        f.title,
+                        f.score_impact,
+                    )
+                    for f in report.findings
+                ]
+                att_list = (
+                    report.attachment_report.inspected_attachments
+                    if report.attachment_report
+                    else []
+                )
+                url_list = report.url_report.extracted_urls if report.url_report else []
+            elif isinstance(report, dict):
+                report_dict = report
+                case_id = report.get("case_id", "UNKNOWN_CASE")
+                sha256 = report.get("target_sha256", "")
+                subject = report.get("subject", "")
+                from_addr = report.get("from", "")
+                date_hdr = report.get("date", "")
+                assessment = report.get("assessment", {})
+                risk_score = assessment.get("risk_score", 0.0)
+                verdict_val = assessment.get("verdict", "INCONCLUSIVE")
+                conf_val = assessment.get("confidence", "MEDIUM")
+                findings_to_persist = [
+                    (
+                        f.get("finding_id", ""),
+                        f.get("category", ""),
+                        f.get("severity", ""),
+                        f.get("confidence", ""),
+                        f.get("title", ""),
+                        f.get("score_impact", 0.0),
+                    )
+                    for f in report.get("findings", [])
+                ]
+                att_data = report.get("attachment_inspection", {})
+                att_list = (
+                    att_data.get("inspected_attachments", []) if isinstance(att_data, dict) else []
+                )
+                url_data = report.get("url_analysis", {})
+                url_list = url_data.get("extracted_urls", []) if isinstance(url_data, dict) else []
+            else:
+                raise TypeError(
+                    f"Expected InvestigationReport or dict, got {type(report).__name__}"
+                )
+
             report_json = json.dumps(report_dict)
 
             cursor = conn.cursor()
-            cursor.execute("DELETE FROM investigations WHERE case_id = ?", (report.case_id,))
+            cursor.execute("DELETE FROM investigations WHERE case_id = ?", (case_id,))
             cursor.execute(
                 """
                 INSERT INTO investigations (
@@ -116,14 +181,14 @@ class InvestigationDatabase:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    report.case_id,
-                    report.email.sha256,
-                    report.email.metadata.subject,
-                    report.email.metadata.from_header,
-                    report.email.metadata.date,
-                    report.summary.risk_score,
-                    report.summary.verdict.value,
-                    report.summary.confidence.value,
+                    case_id,
+                    sha256,
+                    subject,
+                    from_addr,
+                    date_hdr,
+                    risk_score,
+                    verdict_val,
+                    conf_val,
                     report_json,
                 ),
             )
@@ -131,7 +196,7 @@ class InvestigationDatabase:
             assert inv_id is not None
 
             # Persist individual findings
-            for f in report.findings:
+            for fid, fcat, fsev, fconf, ftitle, fimpact in findings_to_persist:
                 cursor.execute(
                     """
                     INSERT INTO findings (
@@ -139,42 +204,60 @@ class InvestigationDatabase:
                         confidence, title, score_impact
                     ) VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        inv_id,
-                        f.finding_id,
-                        f.category.value,
-                        f.severity.value,
-                        f.confidence.value,
-                        f.title,
-                        f.score_impact,
-                    ),
+                    (inv_id, fid, fcat, fsev, fconf, ftitle, fimpact),
                 )
 
             # Persist observables
-            if report.attachment_report:
-                for att in report.attachment_report.inspected_attachments:
-                    is_mal = int(att.is_dangerous_extension or att.has_active_content)
+            for att in att_list:
+                sha = att.sha256 if hasattr(att, "sha256") else att.get("sha256")
+                is_dang = bool(
+                    getattr(att, "is_dangerous_extension", False)
+                    or (att.get("is_dangerous_extension") if isinstance(att, dict) else False)
+                )
+                has_act = bool(
+                    getattr(att, "has_active_content", False)
+                    or (att.get("has_active_content") if isinstance(att, dict) else False)
+                )
+                is_mal = 1 if (is_dang or has_act) else 0
+                if sha:
                     cursor.execute(
                         """
                         INSERT INTO observables (
                             investigation_id, obs_type, obs_value, is_malicious
                         ) VALUES (?, 'attachment_hash', ?, ?)
                         """,
-                        (inv_id, att.sha256, is_mal),
+                        (inv_id, sha, is_mal),
                     )
 
-            if report.url_report:
-                for u in report.url_report.extracted_urls:
+            for u in url_list:
+                raw_u = u.raw_url if hasattr(u, "raw_url") else u.get("raw_url")
+                if raw_u:
                     cursor.execute(
                         """
                         INSERT INTO observables (
                             investigation_id, obs_type, obs_value, is_malicious
                         ) VALUES (?, 'url', ?, 0)
                         """,
-                        (inv_id, u.raw_url),
+                        (inv_id, raw_u),
                     )
 
             return inv_id
+
+    def get_summary(self, case_id: str) -> Optional[Dict[str, Any]]:
+        """Retrieve lightweight summary record for a case."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, case_id, sha256, subject, from_address, date_header,
+                       risk_score, verdict, confidence, created_at
+                FROM investigations
+                WHERE case_id = ?
+                """,
+                (case_id,),
+            )
+            row = cursor.fetchone()
+            return dict(row) if row else None
 
     def get_investigation_by_case_id(self, case_id: str) -> Optional[Dict[str, Any]]:
         """Retrieve investigation record and full report by case identifier."""
@@ -187,6 +270,10 @@ class InvestigationDatabase:
             res = dict(row)
             res["report"] = json.loads(res["report_json"])
             return res
+
+    # Convenience aliases for workflow interoperability
+    save_case = save_investigation
+    get_case = get_investigation_by_case_id
 
     def get_investigation_by_sha256(self, sha256: str) -> Optional[Dict[str, Any]]:
         """Retrieve the most recent investigation matching an email SHA-256."""

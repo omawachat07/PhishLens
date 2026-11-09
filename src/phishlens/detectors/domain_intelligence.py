@@ -25,6 +25,7 @@ try:
 except ImportError:
     tldextract = None  # type: ignore
 
+from phishlens.core.models import RESERVED_TEST_TLDS
 from phishlens.core.url_models import DomainIntelligence, URLIntelligenceConfig
 
 # Confusable homoglyphs mapped to their visually identical Latin equivalents
@@ -260,14 +261,23 @@ class DomainIntelligenceEngine:
                 has_unusual_labels = True
                 warnings.append(f"Label '{lbl}' contains consecutive hyphens")
 
-        # 6. Registrable domain extraction via offline tldextract snapshot
+        # 6. Registrable domain extraction via offline tldextract snapshot or RFC reserved TLDs
         subdomain: Optional[str] = None
         domain: Optional[str] = None
         suffix: Optional[str] = None
         registrable_domain: Optional[str] = None
         is_suspicious_tld = False
+        is_special_use_tld = False
+        special_use_designation: Optional[str] = None
 
-        if self._tld_extractor:
+        if labels and labels[-1].lower() in RESERVED_TEST_TLDS:
+            suffix = labels[-1].lower()
+            domain = labels[-2] if len(labels) >= 2 else labels[0]
+            subdomain = ".".join(labels[:-2]) if len(labels) > 2 else None
+            registrable_domain = f"{domain}.{suffix}"
+            is_special_use_tld = True
+            special_use_designation = f"RFC 2606 special-use test TLD (.{suffix})"
+        elif self._tld_extractor:
             try:
                 ext = self._tld_extractor(host_to_analyze)
                 subdomain = ext.subdomain or None
@@ -306,5 +316,7 @@ class DomainIntelligenceEngine:
             has_unusual_labels=has_unusual_labels,
             has_trailing_dot=has_trailing_dot,
             is_suspicious_tld=is_suspicious_tld,
+            is_special_use_tld=is_special_use_tld,
+            special_use_designation=special_use_designation,
             warnings=warnings,
         )

@@ -82,7 +82,10 @@ def export_soc_handoff(report: Any) -> Dict[str, Any]:
             "to": data.get("to"),
             "date": data.get("date"),
             "message_id": data.get("message_id"),
+            "return_path": data.get("return_path"),
+            "reply_to": data.get("reply_to"),
             "raw_size_bytes": data.get("raw_size_bytes"),
+            "source_type": data.get("source_type", "pasted_rfc5322"),
             "target_sha256": data.get("target_sha256"),
         },
         "verdict_and_assessment": {
@@ -106,6 +109,24 @@ def export_soc_handoff(report: Any) -> Dict[str, Any]:
         "attachments_triage": {
             "count": len(att_summary),
             "items": att_summary,
+        },
+        "mime_triage": {
+            "total_parts": len(data.get("mime_parts", [])),
+            "recovered_parts_count": sum(
+                1 for p in data.get("mime_parts", []) if p.get("is_recovered")
+            ),
+            "parts": [
+                {
+                    "part_id": p.get("part_id"),
+                    "content_type": p.get("content_type"),
+                    "is_attachment": p.get("is_attachment"),
+                    "is_recovered": p.get("is_recovered", False),
+                    "recovery_source": p.get("recovery_source"),
+                    "recovery_note": p.get("recovery_note"),
+                    "sha256": p.get("sha256"),
+                }
+                for p in data.get("mime_parts", [])
+            ],
         },
         "analyst_response_guidance": {
             "action_checklist": recommendations,

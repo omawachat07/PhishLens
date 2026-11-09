@@ -22,10 +22,10 @@ from phishlens.ui.floating import (
 
 
 def render_url_investigation(engine: PhishLensEngine) -> None:
-    """Render dedicated standalone URL investigation workbench."""
-    render_top_bar("URL Investigation")
+    """Render dedicated standalone URL & domain investigation workbench."""
+    render_top_bar("URL & Domain Analysis")
 
-    st.title("🔗 Standalone URL & Domain Scanner")
+    st.title("URL & Domain Analysis")
     st.caption(
         "Safe static evaluation of suspicious links, phishing kits, and lookalike domains. "
         "Strictly zero outbound HTTP requests, redirects, or sandbox detonations."
@@ -33,12 +33,11 @@ def render_url_investigation(engine: PhishLensEngine) -> None:
 
     st.markdown(
         """
-        <div style="background: rgba(139, 92, 246, 0.08); border: 1px solid #302B45; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 1.1rem;">🛡️</span>
-                <span style="color: #A78BFA; font-weight: 700; font-size: 0.9rem;">Defensive Static Forensics</span>
+        <div class="workbench-card" style="padding: 14px 18px; margin-bottom: 20px;">
+            <div style="color: #176B67; font-weight: 600; font-size: 0.9rem; margin-bottom: 4px;">
+                Defensive Static Forensics
             </div>
-            <div style="color: #94A3B8; font-size: 0.8rem; margin-top: 4px;">
+            <div style="color: #657481; font-size: 0.8rem; line-height: 1.45;">
                 Supports defanged URLs (e.g., <code>hxxps://</code>, <code>[.]</code>, <code>[dot]</code>), bare hostnames,
                 and multipart query parameters. Lexical heuristics, brand lookalike algorithms, and credential path patterns
                 operate entirely in-memory.
@@ -74,7 +73,7 @@ def render_url_investigation(engine: PhishLensEngine) -> None:
             placeholder="e.g. hxxps://secure-account-verify[.]com/login\nhttp://10.0.0.1/auth\nwww.chase-online-login.xyz",
         )
 
-    if st.button("🚀 Analyze URLs", type="primary", use_container_width=True):
+    if st.button("Analyze URLs", type="primary", use_container_width=True):
         if not url_text.strip():
             st.warning("Please enter at least one URL or hostname to analyze.")
             return
@@ -116,7 +115,7 @@ def render_url_investigation(engine: PhishLensEngine) -> None:
         with c2:
             render_metric_card(
                 "Risk Score",
-                f"{summary.risk_score:.1f}/100",
+                f"{summary.risk_score:.1f} / 100",
                 f"Confidence: {summary.confidence.value}",
             )
         with c3:
@@ -203,15 +202,15 @@ def render_url_investigation(engine: PhishLensEngine) -> None:
 
             st.markdown(
                 f"""
-                <div class="soc-card">
+                <div class="workbench-card" style="margin-bottom: 14px;">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
                         <div style="flex: 1; min-width: 200px;">
-                            <span style="font-size: 0.72rem; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.5px;">URL Observable #{idx + 1}</span>
-                            <div style="font-size: 1.05rem; font-weight: 700; color: #F8FAFC; margin-top: 2px;" class="break-words">
+                            <span style="font-size: 0.72rem; color: #657481; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">URL Observable #{idx + 1}</span>
+                            <div style="font-size: 1.05rem; font-weight: 700; color: #1D2935; margin-top: 2px;" class="break-words">
                                 <code>{html.escape(norm_url)}</code>
                             </div>
-                            <div style="font-size: 0.75rem; color: #94A3B8; margin-top: 4px;">
-                                Raw Input: <span class="break-words" style="color: #A78BFA;">{html.escape(u.raw_url)}</span>
+                            <div style="font-size: 0.75rem; color: #84919B; margin-top: 4px;">
+                                Raw Input: <span class="break-words" style="color: #176B67;">{html.escape(u.raw_url)}</span>
                             </div>
                         </div>
                         <div style="margin-left: 12px;">
@@ -242,21 +241,21 @@ def render_url_investigation(engine: PhishLensEngine) -> None:
             # Domain Lookalike or Anomaly details
             if lk_match:
                 st.error(
-                    f"🚨 **Lookalike Impersonation Suspected!** "
-                    f"Matches brand: `{lk_match.matched_brand}` "
+                    f"**Lookalike Impersonation Suspected:** "
+                    f"Matches brand `{lk_match.matched_brand}` "
                     f"(Match type: `{lk_match.match_type}`)"
                 )
             if domain_meta and domain_meta.is_suspicious_tld:
                 st.warning(
-                    f"⚠️ **Suspicious TLD:** Domain uses high-risk or suspicious TLD (`.{domain_meta.suffix}`)."
+                    f"**Suspicious TLD:** Domain uses high-risk or suspicious TLD (`.{domain_meta.suffix}`)."
                 )
             if domain_meta and domain_meta.has_confusables:
                 st.warning(
-                    "⚠️ **Homoglyph / Confusables Detected:** Domain contains confusable characters."
+                    "**Homoglyph / Confusables Detected:** Domain contains confusable characters."
                 )
             if domain_meta and domain_meta.warnings:
                 for w in domain_meta.warnings:
-                    st.info(f"ℹ️ {w}")
+                    st.info(w)
 
             # Display specific findings for this URL
             if url_findings:

@@ -1,9 +1,10 @@
 """
-PhishLens SOC Web Application (Milestone M9).
+PhishLens — Email & Threat Intelligence Workbench.
 
-Streamlit-based SOC operations interface for defensive email forensics.
+Streamlit-based investigation interface for defensive email forensics.
 """
 
+import base64
 import sys
 from pathlib import Path
 
@@ -21,12 +22,23 @@ from phishlens.ui.floating import inject_floating_ui
 from phishlens.ui.views.dashboard import render_dashboard
 from phishlens.ui.views.detection_lab_view import render_detection_lab
 from phishlens.ui.views.exports_view import render_exports_view
+from phishlens.ui.views.hash_lookup import render_hash_lookup
 from phishlens.ui.views.history import render_history
 from phishlens.ui.views.investigation_view import render_investigation_view
 from phishlens.ui.views.new_analysis import render_new_analysis
 from phishlens.ui.views.settings import render_settings
 from phishlens.ui.views.threat_intel import render_threat_intel
 from phishlens.ui.views.url_investigation import render_url_investigation
+
+
+def _load_svg_as_data_uri(svg_path: Path) -> str:
+    """Load an SVG file and return a base64 data URI for embedding in HTML."""
+    try:
+        svg_bytes = svg_path.read_bytes()
+        b64 = base64.b64encode(svg_bytes).decode("ascii")
+        return f"data:image/svg+xml;base64,{b64}"
+    except FileNotFoundError:
+        return ""
 
 
 def get_services() -> tuple[PhishLensEngine, InvestigationDatabase]:
@@ -43,9 +55,13 @@ def get_services() -> tuple[PhishLensEngine, InvestigationDatabase]:
 
 def main() -> None:
     """Streamlit entry point."""
+    _assets_dir = Path(__file__).resolve().parent / "assets"
+    _favicon_path = _assets_dir / "favicon.png"
+    _icon_param = str(_favicon_path) if _favicon_path.exists() else "🛡️"
+
     st.set_page_config(
-        page_title="PhishLens | Defensive Email Investigation & SOC Workbench",
-        page_icon="🛡️",
+        page_title="PhishLens | Email & Threat Intelligence Workbench",
+        page_icon=_icon_param,
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -54,34 +70,53 @@ def main() -> None:
     inject_floating_ui()
     engine, db = get_services()
 
-    # Sidebar Header with Logo
-    st.sidebar.markdown(
-        """
-        <div style="padding: 10px 0 16px 0;">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="font-size: 1.8rem;">🛡️</span>
-                <div>
-                    <h2 style="margin: 0; color: #A78BFA; font-weight: 800; font-size: 1.35rem; letter-spacing: -0.5px;">PhishLens</h2>
-                    <div style="color: #94A3B8; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">
-                        SOC FORENSICS PLATFORM
-                    </div>
+    # Sidebar Header with Logo and Tagline
+    _wordmark_uri = _load_svg_as_data_uri(_assets_dir / "phishlens-wordmark.svg")
+    if _wordmark_uri:
+        st.sidebar.markdown(
+            f"""
+            <div style="padding: 10px 0 12px 0;">
+                <img src="{_wordmark_uri}" alt="PhishLens" style="width: 100%; max-width: 220px; height: auto;" />
+                <div style="color: #94A3B8; font-size: 0.72rem; line-height: 1.4; margin-top: 8px; font-style: italic;">
+                    Investigate suspicious emails. Analyse threats. Understand the evidence.
                 </div>
             </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        # Fallback if SVG unavailable
+        st.sidebar.markdown(
+            """
+            <div style="padding: 10px 0 12px 0;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 1.8rem;">🛡️</span>
+                    <div>
+                        <h2 style="margin: 0; color: #A78BFA; font-weight: 800; font-size: 1.35rem; letter-spacing: -0.5px;">PhishLens</h2>
+                        <div style="color: #94A3B8; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">
+                            EMAIL &amp; THREAT INTELLIGENCE
+                        </div>
+                    </div>
+                </div>
+                <div style="color: #94A3B8; font-size: 0.72rem; line-height: 1.4; margin-top: 8px; font-style: italic;">
+                    Investigate suspicious emails. Analyse threats. Understand the evidence.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     nav_options = [
         "Security Overview",
         "Email Investigation",
-        "URL Investigation",
+        "URL & Domain Analysis",
+        "File Hash Lookup",
         "Investigation Deep-Dive",
         "Detection Engineering Lab",
         "Case History",
         "Exports & Integrations",
         "Threat Intelligence",
-        "Platform Diagnostics",
+        "Privacy & Safety",
     ]
 
     # Handle programmatic view redirection requested by other views (e.g. analysis complete)
@@ -95,27 +130,15 @@ def main() -> None:
         label_visibility="collapsed",
     )
 
-    # Sidebar Footer Telemetry
-    st.sidebar.markdown("---")
-    st.sidebar.markdown(
-        f"""
-        <div style="font-size: 0.72rem; color: #94A3B8; line-height: 1.6;">
-            <div><strong>Version:</strong> v0.1.0-soc</div>
-            <div><strong>Database:</strong> SQLite ({db.db_path})</div>
-            <div><strong>Mode:</strong> {"🔒 Strict Offline" if engine.offline_mode else "🌐 Intel Permitted"}</div>
-            <div><strong>Active Analyst:</strong> soc_analyst_1</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
     # Route Views
     if selected_nav == "Security Overview":
         render_dashboard(db)
     elif selected_nav == "Email Investigation":
         render_new_analysis(engine, db)
-    elif selected_nav == "URL Investigation":
+    elif selected_nav == "URL & Domain Analysis":
         render_url_investigation(engine)
+    elif selected_nav == "File Hash Lookup":
+        render_hash_lookup(engine)
     elif selected_nav == "Investigation Deep-Dive":
         render_investigation_view(db)
     elif selected_nav == "Detection Engineering Lab":
@@ -126,7 +149,7 @@ def main() -> None:
         render_exports_view(db)
     elif selected_nav == "Threat Intelligence":
         render_threat_intel(db)
-    elif selected_nav == "Platform Diagnostics":
+    elif selected_nav == "Privacy & Safety":
         render_settings(engine, db)
 
 

@@ -60,11 +60,13 @@ def test_get_floating_assets():
     assert "shift" in lib_code
     assert "arrow" in lib_code
 
-    # Verify Midnight Violet theme CSS
+    # Verify theme CSS
     assert len(css_code) > 500, "CSS should be present"
     assert "#phishlens-floating-portal" in css_code
     assert ".phishlens-floating" in css_code
     assert "z-index: 999999" in css_code
+    assert ".risk-score-badge *" not in css_code, "Must not have overbroad wildcard selector"
+    assert ".phishlens-floating-tooltip" in css_code
 
     # Verify coordinator script
     assert len(js_code) > 1000, "Coordinator JS should be present"
@@ -123,6 +125,39 @@ def test_render_risk_score_smart_badge_empty_breakdown():
     assert "45.5" in badge_html
     assert "+0.0" in badge_html
     assert "45.5 / 100" in badge_html
+
+
+def test_render_risk_score_smart_badge_verdict_alignment_and_contrast():
+    """Verify risk score badge derives colors from verdict and uses black text."""
+    # 1. Suspicious assessment (Amber border: #A36B18, solid black text #000000)
+    badge_suspicious = render_risk_score_smart_badge(39.8, None, verdict="SUSPICIOUS")
+    assert "39.8" in badge_suspicious
+    assert "/100" in badge_suspicious
+    assert "#000000" in badge_suspicious
+    assert "#A36B18" in badge_suspicious
+    assert "rgba(163, 107, 24, 0.10)" in badge_suspicious
+    # Verify no purple/lavender styling
+    assert "#8B5CF6" not in badge_suspicious
+    assert "#A78BFA" not in badge_suspicious
+    assert "rgba(167, 139, 250" not in badge_suspicious
+
+    # 2. Phishing assessment (Red border: #B54747, solid black text #000000)
+    badge_phish = render_risk_score_smart_badge(75.0, None, verdict="LIKELY_PHISHING")
+    assert "#000000" in badge_phish
+    assert "#B54747" in badge_phish
+    assert "rgba(181, 71, 71, 0.10)" in badge_phish
+
+    # 3. Inconclusive assessment (Neutral slate border: #64748B, solid black text #000000)
+    badge_inc = render_risk_score_smart_badge(20.0, None, verdict="INCONCLUSIVE")
+    assert "#000000" in badge_inc
+    assert "#64748B" in badge_inc
+    assert "rgba(71, 85, 105, 0.10)" in badge_inc
+
+    # 4. Legitimate / Low risk assessment (Muted green border: #28745B, solid black text #000000)
+    badge_legit = render_risk_score_smart_badge(5.0, None, verdict="LIKELY_LEGITIMATE")
+    assert "#000000" in badge_legit
+    assert "#28745B" in badge_legit
+    assert "rgba(40, 116, 91, 0.10)" in badge_legit
 
 
 def test_render_floating_url_trigger():
@@ -239,10 +274,10 @@ def test_apptest_investigation_view_floating_triggers():
 def test_apptest_url_investigation_floating_trigger():
     """Verify URL Investigation workbench renders floating trigger buttons."""
     at = _create_apptest_with_investigation()
-    at.sidebar.radio[0].set_value("URL Investigation").run()
+    at.sidebar.radio[0].set_value("URL & Domain Analysis").run()
     assert not at.exception
 
-    assert any("Standalone URL & Domain Scanner" in t.value for t in at.title)
+    assert any("URL & Domain Analysis" in t.value for t in at.title)
 
     # Input a test URL and click Analyze
     url_input = at.text_area[0]

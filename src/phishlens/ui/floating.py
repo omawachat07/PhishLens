@@ -91,8 +91,20 @@ def render_smart_tooltip(
 def render_risk_score_smart_badge(
     score: float,
     breakdown: Optional[Dict[str, float]] = None,
+    verdict: Optional[str] = None,
 ) -> str:
-    """Return an interactive risk score badge with attached Floating UI breakdown tooltip."""
+    """
+    Return an interactive risk score badge styled by risk classification with attached tooltip.
+
+    Derives semantic badge styling from the assessment verdict (or canonical score threshold):
+    - Muted green for low-risk assessments (e.g. LIKELY_LEGITIMATE).
+    - Amber for suspicious / elevated-risk assessments (SUSPICIOUS).
+    - Red for likely-phishing / high-risk assessments (LIKELY_PHISHING).
+    - Neutral slate for inconclusive assessments (INCONCLUSIVE).
+
+    Uses high-contrast dark text on light backgrounds meeting WCAG AA (>= 4.5:1)
+    and eliminates decorative gradients, glows, and purple/lavender styling.
+    """
     bd = breakdown or {}
     hdr = bd.get("header_score", 0.0)
     auth = bd.get("auth_score", 0.0)
@@ -100,9 +112,30 @@ def render_risk_score_smart_badge(
     att = bd.get("attachment_score", 0.0)
     rep = bd.get("reputation_score", 0.0)
 
+    # Derive semantic palette strictly aligned with verdict classification
+    v_clean = str(verdict or "").upper()
+    if "PHISHING" in v_clean or (not verdict and score >= 60.0):
+        # Likely-phishing / high risk: Red
+        border_color = "#B54747"
+        bg_color = "rgba(181, 71, 71, 0.10)"
+    elif "SUSPICIOUS" in v_clean or (not verdict and score >= 35.0):
+        # Suspicious / elevated risk: Amber
+        border_color = "#A36B18"
+        bg_color = "rgba(163, 107, 24, 0.10)"
+    elif "INCONCLUSIVE" in v_clean or (not verdict and score >= 15.0):
+        # Inconclusive: Neutral slate
+        border_color = "#64748B"
+        bg_color = "rgba(71, 85, 105, 0.10)"
+    else:
+        # Low risk / legitimate: Muted green
+        border_color = "#28745B"
+        bg_color = "rgba(40, 116, 91, 0.10)"
+
+    text_color = "#000000"
+
     tooltip_html = (
         f'<div style="text-align: left; font-size: 0.74rem;">'
-        f'<strong style="color: #A78BFA;">Deterministic Score Breakdown:</strong>'
+        f'<strong style="color: #F8FAFC;">Deterministic Score Breakdown:</strong>'
         f'<div style="margin-top: 4px;">• Headers: <code style="color:#38BDF8;">+{hdr:.1f}</code></div>'
         f'<div>• Auth: <code style="color:#38BDF8;">+{auth:.1f}</code></div>'
         f'<div>• URLs/Domains: <code style="color:#38BDF8;">+{url:.1f}</code></div>'
@@ -116,11 +149,11 @@ def render_risk_score_smart_badge(
     return (
         f'<span data-floating-tooltip-html="{html.escape(tooltip_html)}" '
         f'data-tooltip-placement="top" '
-        f'class="floating-trigger" '
-        f'style="display: inline-flex; align-items: center; background: rgba(167, 139, 250, 0.15); '
-        f"border: 1px solid #8B5CF6; color: #F8FAFC; border-radius: 6px; padding: 2px 8px; "
-        f'font-weight: 700; font-size: 0.85rem; cursor: pointer;">'
-        f'{score:.1f} <span style="font-size: 0.68rem; color: #A78BFA; margin-left: 2px;">/100 ℹ</span>'
+        f'class="floating-trigger risk-score-badge" '
+        f'style="display: inline-flex; align-items: baseline; background-color: {bg_color}; '
+        f"border: 1px solid {border_color}; color: {text_color} !important; border-radius: 4px; "
+        f'padding: 2px 8px; font-weight: 700; font-size: 0.88rem; cursor: pointer; white-space: nowrap;">'
+        f'{score:.1f}<span style="font-size: 0.72rem; color: {text_color} !important; margin-left: 3px; font-weight: 600;">/100 ℹ</span>'
         f"</span>"
     )
 

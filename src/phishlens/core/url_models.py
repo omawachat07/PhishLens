@@ -34,16 +34,78 @@ class URLIntelligenceConfig:
         "chase",
         "bankofamerica",
         "wellsfargo",
+        "dbs",
+        "posb",
+        "ocbc",
+        "uob",
+        "hsbc",
+        "citi",
+        "citibank",
+        "standardchartered",
+        "barclays",
+        "santander",
+        "stripe",
+        "square",
         "dhl",
         "fedex",
+        "ups",
+        "singpost",
+        "usps",
         "irs",
+        "hmrc",
         "netflix",
         "facebook",
         "instagram",
         "linkedin",
+        "twitter",
         "dropbox",
         "docuSign",
         "adobe",
+    )
+    brand_legitimate_domains: Dict[str, Tuple[str, ...]] = field(
+        default_factory=lambda: {
+            "dbs": ("dbs.com", "dbs.com.sg", "posb.com.sg"),
+            "posb": ("posb.com.sg", "dbs.com.sg", "dbs.com"),
+            "ocbc": ("ocbc.com", "ocbc.com.sg"),
+            "uob": ("uob.com.sg", "uobgroup.com"),
+            "hsbc": ("hsbc.com", "hsbc.com.sg", "hsbc.co.uk"),
+            "citi": ("citi.com", "citibank.com"),
+            "citibank": ("citibank.com", "citi.com"),
+            "microsoft": (
+                "microsoft.com",
+                "office.com",
+                "office365.com",
+                "live.com",
+                "outlook.com",
+                "microsoftonline.com",
+                "msn.com",
+                "azure.com",
+            ),
+            "google": ("google.com", "gmail.com", "googlemail.com", "youtube.com"),
+            "apple": ("apple.com", "icloud.com"),
+            "amazon": ("amazon.com", "amazon.co.uk", "amazon.sg", "aws.amazon.com"),
+            "paypal": ("paypal.com", "paypal.me"),
+            "chase": ("chase.com", "jpmorganchase.com", "jpmorgan.com"),
+            "bankofamerica": ("bankofamerica.com", "bofa.com"),
+            "wellsfargo": ("wellsfargo.com",),
+            "barclays": ("barclays.co.uk", "barclays.com"),
+            "santander": ("santander.co.uk", "santander.com"),
+            "stripe": ("stripe.com",),
+            "square": ("squareup.com", "square.com"),
+            "dhl": ("dhl.com", "dhl.de"),
+            "fedex": ("fedex.com",),
+            "ups": ("ups.com",),
+            "usps": ("usps.com",),
+            "singpost": ("singpost.com",),
+            "netflix": ("netflix.com",),
+            "facebook": ("facebook.com", "fb.com"),
+            "instagram": ("instagram.com",),
+            "twitter": ("twitter.com", "x.com"),
+            "docuSign": ("docusign.com", "docusign.net"),
+            "adobe": ("adobe.com",),
+            "dropbox": ("dropbox.com", "dropboxmail.com"),
+            "linkedin": ("linkedin.com",),
+        }
     )
     suspicious_tlds: Tuple[str, ...] = (
         ".zip",
@@ -92,6 +154,8 @@ class ExtractedURL:
     is_defanged: bool = False
     normalized_url: str = ""
     byte_offset: Optional[int] = None
+    # Context category: 'account_action', 'unsubscribe', 'tracking', 'navigation', 'general'
+    context_type: str = "general"
 
 
 @dataclass
@@ -152,6 +216,8 @@ class DomainIntelligence:
     has_unusual_labels: bool = False
     has_trailing_dot: bool = False
     is_suspicious_tld: bool = False
+    is_special_use_tld: bool = False
+    special_use_designation: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
 
 

@@ -15,7 +15,12 @@ Verdict rules:
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from phishlens.core.attachment_models import AttachmentFinding, AttachmentInspectionReport
-from phishlens.core.models import AuthenticationReport, HeaderFinding, HeaderForensicsReport
+from phishlens.core.models import (
+    AuthenticationReport,
+    HeaderFinding,
+    HeaderForensicsReport,
+    is_reserved_test_domain,
+)
 from phishlens.core.url_models import URLAnalysisReport, URLFinding
 from phishlens.enrichment.models import ReputationFinding, ReputationReport
 from phishlens.reporting.finding_model import (
@@ -74,12 +79,38 @@ class DeterministicScoringEngine:
         # Run correlation-aware aggregation and scoring
         unified, breakdown = self._correlate_and_score(raw_candidates)
 
-        # Count severity distributions
+        # Count severity distributions based on authoritative unified findings
         crit_count = sum(1 for f in unified if f.severity == SeverityLevel.CRITICAL)
         high_count = sum(1 for f in unified if f.severity == SeverityLevel.HIGH)
         med_count = sum(1 for f in unified if f.severity == SeverityLevel.MEDIUM)
         low_count = sum(1 for f in unified if f.severity == SeverityLevel.LOW)
         info_count = sum(1 for f in unified if f.severity == SeverityLevel.INFO)
+        total_findings_count = len(unified)
+
+        # Count distinct critical and high signals with active score impact for verdict gating
+        distinct_crit_signals = len(
+            {
+                f.finding_id
+                for f in unified
+                if f.severity == SeverityLevel.CRITICAL and f.score_impact > 0.0
+            }
+        )
+        if not distinct_crit_signals and crit_count > 0:
+            distinct_crit_signals = len(
+                {f.finding_id for f in unified if f.severity == SeverityLevel.CRITICAL}
+            )
+
+        distinct_high_signals = len(
+            {
+                f.finding_id
+                for f in unified
+                if f.severity == SeverityLevel.HIGH and f.score_impact > 0.0
+            }
+        )
+        if not distinct_high_signals and high_count > 0:
+            distinct_high_signals = len(
+                {f.finding_id for f in unified if f.severity == SeverityLevel.HIGH}
+            )
 
         # Check for coordinated cross-subsystem brand impersonation
         has_hdr_brand = any(f.finding_id in ("HDR-BRAND-001", "HDR-BRAND-002") for f in unified)
@@ -91,6 +122,7 @@ class DeterministicScoringEngine:
                 "URL-LOOKALIKE-003",
                 "URL-LOOKALIKE-004",
                 "URL-MISMATCH-001",
+                "URL-CTA-001",
             )
             for f in unified
         )
@@ -104,14 +136,16 @@ class DeterministicScoringEngine:
         # Verdict Selection
         verdict, justification = self._determine_verdict(
             breakdown.total_score,
-            crit_count,
-            high_count,
+            distinct_crit_signals,
+            distinct_high_signals,
             sufficiency=sufficiency,
             is_coordinated_brand_attack=is_coordinated_brand_attack,
         )
 
-        # Confidence Selection
-        confidence = self._determine_confidence(unified, auth_report)
+        # Confidence Selection (strictly bounded by evidence sufficiency)
+        confidence = self._determine_confidence(
+            unified, auth_report, sufficiency=sufficiency, verdict=verdict
+        )
 
         # Forensic Dossier (Rules, supporting, missing, contradictory, limitations, recs)
         (
@@ -141,6 +175,7 @@ class DeterministicScoringEngine:
             confidence=confidence,
             justification=justification,
             score_breakdown=breakdown,
+            findings_count=total_findings_count,
             critical_findings_count=crit_count,
             high_findings_count=high_count,
             medium_findings_count=med_count,
@@ -170,14 +205,12 @@ class DeterministicScoringEngine:
         status: Dict[str, str] = {}
 
         # 1. Headers status
-        if (
-            header_report
-            and header_report.sender_identity
-            and header_report.sender_identity.from_addresses
-        ):
-            status["headers"] = "COMPLETED"
-        else:
+        if not header_report or not header_report.sender_identity:
             status["headers"] = "MISSING_OR_EMPTY"
+        elif not header_report.sender_identity.from_addresses:
+            status["headers"] = "MISSING_MANDATORY_FROM"
+        else:
+            status["headers"] = "COMPLETED"
 
         # 2. Authentication status
         has_positive_auth = False
@@ -188,9 +221,17 @@ class DeterministicScoringEngine:
             dkim_sigs = auth_report.dkim_signatures or []
             has_dkim_pass = any((d.status or "").lower() == "pass" for d in dkim_sigs)
 
+            is_offline_dns = bool(
+                (auth_report.dmarc and auth_report.dmarc.verification_type == "offline_unavailable")
+                or (auth_report.spf and auth_report.spf.verification_type == "offline_unavailable")
+            )
+
             if spf_st == "pass" or dmarc_st == "pass" or has_dkim_pass:
                 has_positive_auth = True
                 auth_state = "VERIFIED_PASS"
+            elif is_offline_dns:
+                # Unverified DNS in offline mode must not be treated as a confirmed failure
+                auth_state = "UNVERIFIED_OFFLINE_DNS"
             elif any(s in ("fail", "softfail") for s in (spf_st, dmarc_st)) or any(
                 (d.status or "").lower() == "fail" for d in dkim_sigs
             ):
@@ -276,11 +317,17 @@ class DeterministicScoringEngine:
                     return f"domain:{val.lower().strip()}"
 
             # From header in header forensics
-            if ev.get("header") == "From" and "@" in str(ev.get("value", "")):
+            if ev.get("header") in ("From", "From (domain)") and ev.get("value"):
                 parts = str(ev["value"]).split("@")
-                if len(parts) > 1:
-                    clean_dom = parts[-1].strip(">").strip().lower()
+                clean_dom = parts[-1].strip(">").strip().lower()
+                if "." in clean_dom:
                     return f"domain:{clean_dom}"
+
+            # Brand-based observable from header or URL findings
+            if ev.get("header") in ("Claimed-Brand", "Impersonated-Brand") or "brand" in ev:
+                b = ev.get("value") if ev.get("header") else ev.get("brand")
+                if b and isinstance(b, str):
+                    return f"brand:{b.lower().strip()}"
 
             # Attachment hash / filename
             if "sha256" in ev and ev["sha256"]:
@@ -302,10 +349,31 @@ class DeterministicScoringEngine:
                     return f"url:{val}"
 
             # IP
-            if "client_ip" in ev and ev["client_ip"]:
-                return f"ip:{ev['client_ip']}"
+            for ip_key in ("client_ip", "ip", "host", "destination_ip"):
+                if ip_key in ev and ev[ip_key]:
+                    return f"ip:{ev[ip_key]}"
             if "indicator" in ev and ev["indicator"]:
                 return f"indicator:{ev['indicator']}"
+
+            # Gateway observable from Authentication-Results / ARC-Authentication-Results
+            if finding.finding_id.startswith("HDR-AUTH-") or ev.get("header") in (
+                "Authentication-Results",
+                "ARC-Authentication-Results",
+            ):
+                gw = ev.get("context")
+                if not gw and ev.get("value"):
+                    v_str = str(ev["value"])
+                    if ":" in v_str and v_str.lower().startswith(
+                        ("authentication-results:", "arc-authentication-results:")
+                    ):
+                        v_str = v_str.split(":", 1)[1]
+                    tokens = v_str.split(";", 1)[0].strip().split()
+                    if tokens:
+                        gw = tokens[0].strip("\"'").rstrip(".")
+                if gw:
+                    clean_gw = gw.strip().strip("\"'").rstrip(".").lower()
+                    if clean_gw:
+                        return f"gateway:{clean_gw}"
 
         return None
 
@@ -343,23 +411,58 @@ class DeterministicScoringEngine:
                     f"Duplicate finding '{f.finding_id}' on observable '{obs}'; "
                     "score contribution suppressed to prevent artificial inflation."
                 )
+                # Link to and increment occurrence count on primary finding in correlated_findings
+                for prim in correlated_findings:
+                    if (prim.finding_id, prim.observable_id) == rule_key:
+                        prim.occurrence_count += 1
+                        if f.source_locations:
+                            for loc in f.source_locations:
+                                if loc not in prim.source_locations:
+                                    prim.source_locations.append(loc)
+                        if f.evidence:
+                            for ev in f.evidence:
+                                if ev not in prim.evidence:
+                                    prim.evidence.append(ev)
+                                if isinstance(ev, dict):
+                                    raw_loc = ev.get("source_location") or (
+                                        f"header:{ev['header']}" if "header" in ev else None
+                                    )
+                                    if raw_loc:
+                                        loc_str = str(raw_loc)
+                                        if loc_str not in prim.source_locations:
+                                            prim.source_locations.append(loc_str)
+                        break
                 correlated_findings.append(f)
                 continue
 
+            # Initialize occurrence count and source locations from evidence
+            f.occurrence_count = 1
+            if f.evidence:
+                for ev in f.evidence:
+                    if isinstance(ev, dict):
+                        raw_loc = ev.get("source_location") or (
+                            f"header:{ev['header']}" if "header" in ev else None
+                        )
+                        if raw_loc:
+                            loc_str = str(raw_loc)
+                            if loc_str not in f.source_locations:
+                                f.source_locations.append(loc_str)
+
             seen_rule_observable.add(rule_key)
 
-            # 2. Domain correlation (across same domain observed in multiple findings)
-            if obs and obs.startswith("domain:"):
-                domain_name = obs[7:]
-                if domain_name in domain_primary_source:
-                    primary_subsystem, primary_impact = domain_primary_source[domain_name]
+            # 2. Domain or Brand correlation across subsystems
+            if obs and (obs.startswith("domain:") or obs.startswith("brand:")):
+                entity_kind = "brand" if obs.startswith("brand:") else "domain"
+                entity_name = obs[6:] if entity_kind == "brand" else obs[7:]
+                if obs in domain_primary_source:
+                    primary_subsystem, primary_impact = domain_primary_source[obs]
                     if f.subsystem_source == primary_subsystem:
                         # Repeated observation within same subsystem
                         adjusted = round(f.raw_score_impact * 0.25, 1)
                         f.score_impact = adjusted
                         f.correlation_key = f"intrasystem:{obs}"
                         f.corroboration_note = (
-                            f"Additional observation of domain '{domain_name}' within "
+                            f"Additional observation of {entity_kind} '{entity_name}' within "
                             f"{f.subsystem_source}; score discounted from "
                             f"{f.raw_score_impact:.1f} to {adjusted:.1f} (75% reduction)."
                         )
@@ -369,20 +472,21 @@ class DeterministicScoringEngine:
                         f.score_impact = adjusted
                         f.correlation_key = f"cross_subsystem:{obs}"
                         f.corroboration_note = (
-                            f"Cross-source corroboration of domain '{domain_name}' across "
+                            f"Cross-source corroboration of {entity_kind} '{entity_name}' across "
                             f"{primary_subsystem} and {f.subsystem_source}; bounded at 50% "
                             f"(+{adjusted:.1f}) to prevent double-counting."
                         )
                 else:
-                    # Primary observation of this domain
-                    domain_primary_source[domain_name] = (
+                    # Primary observation of this domain/brand
+                    domain_primary_source[obs] = (
                         f.subsystem_source or "UNKNOWN",
                         f.raw_score_impact,
                     )
                     f.score_impact = f.raw_score_impact
                     f.correlation_key = f"primary:{obs}"
                     f.corroboration_note = (
-                        f"Primary observation of domain '{domain_name}'; full weight applied."
+                        f"Primary observation of {entity_kind} '{entity_name}'; "
+                        "full weight applied."
                     )
             else:
                 # Independent indicator (not domain-based, e.g. attachment, auth, IP)
@@ -474,18 +578,45 @@ class DeterministicScoringEngine:
                 )
 
     def _determine_confidence(
-        self, unified: List[UnifiedFinding], auth_report: Optional[AuthenticationReport]
+        self,
+        unified: List[UnifiedFinding],
+        auth_report: Optional[AuthenticationReport],
+        sufficiency: EvidenceSufficiency = EvidenceSufficiency.MODERATE,
+        verdict: Optional[AssessmentVerdict] = None,
     ) -> ConfidenceLevel:
+        # Check if there is an explicit critical finding with high confidence
+        has_critical_high = any(
+            f.severity == SeverityLevel.CRITICAL and f.confidence == ConfidenceLevel.HIGH
+            for f in unified
+        )
+
+        # 1. Critical indicators (e.g. active malicious payloads, RTLO spoofing)
+        # provide high confidence in malicious intent even with partial email headers
+        if has_critical_high:
+            return ConfidenceLevel.HIGH
+
+        # 2. If DNS observation timeouts or critical lookups timed out, degrade to LOW
+        if auth_report and any(
+            "timeout" in (obs.error_message or "").lower() for obs in auth_report.dns_observations
+        ):
+            return ConfidenceLevel.LOW
+
+        # 3. If evidence sufficiency is INSUFFICIENT, confidence cannot exceed LOW
+        if sufficiency == EvidenceSufficiency.INSUFFICIENT:
+            return ConfidenceLevel.LOW
+
+        # 4. If evidence sufficiency is LIMITED, non-critical findings cannot claim HIGH confidence
+        if sufficiency == EvidenceSufficiency.LIMITED:
+            return ConfidenceLevel.MEDIUM
+
+        # 5. For MODERATE or HIGH sufficiency, allow HIGH confidence if strong findings exist
         if any(
             f.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
             and f.confidence == ConfidenceLevel.HIGH
             for f in unified
         ):
             return ConfidenceLevel.HIGH
-        if auth_report and any(
-            "timeout" in (obs.error_message or "").lower() for obs in auth_report.dns_observations
-        ):
-            return ConfidenceLevel.LOW
+
         return ConfidenceLevel.MEDIUM
 
     def _derive_verdict_dossier(
@@ -511,30 +642,61 @@ class DeterministicScoringEngine:
         5. confidence_limitations
         6. response_recommendations
         """
-        triggered_rules: List[str] = [
+        raw_rules: List[str] = [
             f.finding_id
             for f in unified
-            if f.severity != SeverityLevel.INFO and f.score_impact > 0.0
+            if f.severity != SeverityLevel.INFO
+            and (f.score_impact > 0.0 or f.raw_score_impact > 0.0)
         ]
         # Include critical/high INFO rules if any
         for f in unified:
             if (
                 f.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
-                and f.finding_id not in triggered_rules
+                and f.finding_id not in raw_rules
             ):
-                triggered_rules.append(f.finding_id)
+                raw_rules.append(f.finding_id)
+        # Deduplicate rule identifiers preserving first encounter order
+        triggered_rules: List[str] = list(dict.fromkeys(raw_rules))
 
         supporting_evidence: List[Dict[str, Any]] = []
+        seen_supp_keys: Set[Tuple[str, Optional[str]]] = set()
         for f in unified:
-            if f.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH, SeverityLevel.MEDIUM):
+            if (
+                f.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH, SeverityLevel.MEDIUM)
+                or f.score_impact > 0.0
+            ):
+                supp_key = (f.finding_id, f.observable_id)
+                if supp_key in seen_supp_keys:
+                    # Append evidence from additional observation without creating duplicate row
+                    for item in supporting_evidence:
+                        if (item["finding_id"], item.get("observable")) == supp_key:
+                            if isinstance(item.get("evidence"), list) and f.evidence:
+                                for ev in f.evidence:
+                                    if ev not in item["evidence"]:
+                                        item["evidence"].append(ev)
+                            item["occurrence_count"] = item.get("occurrence_count", 1) + 1
+                            if f.source_locations:
+                                for loc in f.source_locations:
+                                    if loc not in item.setdefault("source_locations", []):
+                                        item["source_locations"].append(loc)
+                            break
+                    continue
+                seen_supp_keys.add(supp_key)
+                detail_str = f.description or ""
+                if not detail_str and f.evidence:
+                    detail_str = str(f.evidence)
                 supporting_evidence.append(
                     {
                         "finding_id": f.finding_id,
                         "title": f.title,
+                        "signal": f"{f.finding_id} ({f.title})",
+                        "detail": detail_str,
                         "severity": f.severity.value,
                         "score_impact": f.score_impact,
-                        "evidence": f.evidence,
+                        "evidence": list(f.evidence) if f.evidence else [],
                         "observable": f.observable_id,
+                        "occurrence_count": getattr(f, "occurrence_count", 1),
+                        "source_locations": list(getattr(f, "source_locations", [])),
                     }
                 )
 
@@ -550,10 +712,27 @@ class DeterministicScoringEngine:
             )
         if auth_report and not auth_report.dkim_signatures:
             missing_evidence.append("No cryptographic DKIM signatures present in message headers.")
-        if auth_report and (not auth_report.dmarc or auth_report.dmarc.status in ("none", "")):
-            missing_evidence.append(
-                "Author domain publishes no DMARC policy record (_dmarc.<domain>)."
-            )
+        if auth_report:
+            dmarc = auth_report.dmarc
+            if not dmarc or not dmarc.from_domain:
+                missing_evidence.append("No author domain available to evaluate DMARC.")
+            elif (
+                is_reserved_test_domain(dmarc.from_domain)
+                or dmarc.verification_type == "reserved_test_domain"
+            ):
+                missing_evidence.append(
+                    "Author domain is an RFC 2606/6761 reserved test domain; "
+                    "independent DMARC evaluation is not applicable."
+                )
+            elif dmarc.verification_type == "offline_skipped":
+                missing_evidence.append(
+                    "Independent DMARC evaluation not conducted (strict offline mode active)."
+                )
+            elif dmarc.status in ("none", ""):
+                missing_evidence.append(
+                    f"Author domain '{dmarc.from_domain}' publishes no DMARC policy record "
+                    f"(_dmarc.{dmarc.from_domain})."
+                )
         if subsystem_status.get("reputation") == "SKIPPED_OFFLINE_OR_NO_CONSENT":
             missing_evidence.append(
                 "External threat intelligence reputation feeds skipped "
@@ -673,14 +852,31 @@ class DeterministicScoringEngine:
         )
 
         evidence_list = []
+        source_locations = []
         for e in hf.evidence:
             h_name = getattr(e, "header_name", getattr(e, "field_name", "Header"))
             h_val = getattr(e, "header_value", getattr(e, "raw_value", ""))
-            evidence_list.append({"header": h_name, "value": h_val})
+            ctx = getattr(e, "context", None)
+            pos = getattr(e, "position", None)
+            ev_dict: Dict[str, Any] = {"header": h_name, "value": h_val}
+            if ctx is not None:
+                ev_dict["context"] = ctx
+            if pos is not None:
+                ev_dict["position"] = pos
+                source_locations.append(f"header:{h_name}[#{pos}]")
+            else:
+                source_locations.append(f"header:{h_name}")
+            evidence_list.append(ev_dict)
+
+        cat = (
+            FindingCategory.AUTHENTICATION
+            if getattr(hf, "category", "").upper() == "AUTHENTICATION"
+            else FindingCategory.HEADER
+        )
 
         return UnifiedFinding(
             finding_id=hf.finding_id,
-            category=FindingCategory.HEADER,
+            category=cat,
             severity=sev_enum,
             confidence=conf_enum,
             title=hf.title,
@@ -690,6 +886,7 @@ class DeterministicScoringEngine:
             raw_score_impact=impact,
             evidence=evidence_list,
             subsystem_source="M2_HEADER_FORENSICS",
+            source_locations=source_locations,
         )
 
     def _evaluate_auth_report(self, ar: AuthenticationReport) -> List[UnifiedFinding]:
@@ -781,6 +978,8 @@ class DeterministicScoringEngine:
             else ConfidenceLevel.MEDIUM
         )
 
+        url_locations: List[str] = [uf.source_location] if uf.source_location else []
+
         return UnifiedFinding(
             finding_id=uf.finding_id,
             category=FindingCategory.URL if "URL" in uf.category else FindingCategory.DOMAIN,
@@ -793,6 +992,7 @@ class DeterministicScoringEngine:
             raw_score_impact=impact,
             evidence=uf.evidence,
             subsystem_source="M4_URL_INTELLIGENCE",
+            source_locations=url_locations,
         )
 
     def _from_attachment_finding(self, af: AttachmentFinding) -> UnifiedFinding:

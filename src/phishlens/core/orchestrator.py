@@ -9,9 +9,14 @@ SQLite Persistence (M8).
 
 from typing import List, Optional, Sequence, Union
 
-from phishlens.auth.dns_resolver import BaseDNSResolver, MockDNSResolver
+from phishlens.auth.dns_resolver import (
+    BaseDNSResolver,
+    MockDNSResolver,
+    ZeroNetworkDNSResolver,
+)
 from phishlens.auth.engine import AuthenticationEngine
 from phishlens.core.ingestion_service import IngestionService
+from phishlens.core.url_models import URLIntelligenceConfig
 from phishlens.detectors.attachment_analyzer import AttachmentAnalyzer
 from phishlens.detectors.scoring_engine import DeterministicScoringEngine
 from phishlens.detectors.url_analyzer import URLAnalysisReport, URLAnalyzer
@@ -37,8 +42,9 @@ class PhishLensEngine:
         reputation_providers: Optional[List[BaseReputationProvider]] = None,
         database: Optional[InvestigationDatabase] = None,
         offline_mode: bool = False,
+        url_config: Optional[URLIntelligenceConfig] = None,
     ):
-        self.offline_mode = offline_mode
+        self._offline_mode = offline_mode
         self.trusted_gateways = list(trusted_gateways or [])
 
         # Ingestion
@@ -48,17 +54,20 @@ class PhishLensEngine:
         self.header_analyzer = HeaderForensicsAnalyzer(trusted_gateways=self.trusted_gateways)
 
         # Authentication (M3)
-        if self.offline_mode and dns_resolver is None:
-            self.dns_resolver: BaseDNSResolver = MockDNSResolver()
+        if self._offline_mode and dns_resolver is None:
+            self.dns_resolver: BaseDNSResolver = ZeroNetworkDNSResolver()
         else:
-            self.dns_resolver = dns_resolver or (MockDNSResolver() if offline_mode else None)  # type: ignore[assignment]
+            self.dns_resolver = dns_resolver or (
+                ZeroNetworkDNSResolver() if self._offline_mode else None
+            )  # type: ignore[assignment]
         self.auth_engine = AuthenticationEngine(
             resolver=self.dns_resolver,
             trusted_gateways=self.trusted_gateways,
+            offline_mode=self._offline_mode,
         )
 
         # URL and Domain intelligence (M4)
-        self.url_analyzer = URLAnalyzer()
+        self.url_analyzer = URLAnalyzer(config=url_config)
 
         # Attachment inspection (M5)
         self.attachment_analyzer = AttachmentAnalyzer()
@@ -66,7 +75,7 @@ class PhishLensEngine:
         # Reputation enrichment (M6)
         self.enrichment_service = EnrichmentService(
             providers=reputation_providers or [],
-            enabled=not self.offline_mode,
+            enabled=not self._offline_mode,
         )
 
         # Detection, scoring and verdict synthesis (M7)
@@ -75,12 +84,34 @@ class PhishLensEngine:
         # Persistence (M8)
         self.database = database or InvestigationDatabase()
 
+    @property
+    def offline_mode(self) -> bool:
+        return self._offline_mode
+
+    @offline_mode.setter
+    def offline_mode(self, value: bool) -> None:
+        self._offline_mode = bool(value)
+        if hasattr(self, "auth_engine"):
+            self.auth_engine.offline_mode = self._offline_mode
+            self.auth_engine.spf_evaluator.offline_mode = self._offline_mode
+            self.auth_engine.dkim_verifier.offline_mode = self._offline_mode
+            self.auth_engine.dmarc_evaluator.offline_mode = self._offline_mode
+            if self._offline_mode and not isinstance(self.dns_resolver, MockDNSResolver):
+                self.dns_resolver = ZeroNetworkDNSResolver()
+                self.auth_engine.resolver = self.dns_resolver
+                self.auth_engine.spf_evaluator.resolver = self.dns_resolver
+                self.auth_engine.dkim_verifier.resolver = self.dns_resolver
+                self.auth_engine.dmarc_evaluator.resolver = self.dns_resolver
+        if hasattr(self, "enrichment_service"):
+            self.enrichment_service.enabled = not self._offline_mode
+
     def analyze(
         self,
         raw_email: Union[str, bytes],
         consent: Optional[ConsentRecord] = None,
         save: bool = True,
         case_id: Optional[str] = None,
+        source_type: str = "pasted_rfc5322",
     ) -> InvestigationReport:
         """
         Execute full end-to-end investigation pipeline on an email.
@@ -147,6 +178,7 @@ class PhishLensEngine:
             attachment_report=attachment_report,
             reputation_report=reputation_report,
             case_id=case_id,
+            source_type=source_type,
         )
 
         # Step 9: Database Persistence (M8)

@@ -137,11 +137,20 @@ def export_intelgraph_indicators(report: Any) -> Dict[str, Any]:
                     detected_mime=a.get("detected_file_type"),
                 )
 
+    # 5. Message Observables
+    msg_id = data.get("message_id")
+    if msg_id:
+        add_obs("message_id", msg_id, "rfc5322_message_id")
+
     return {
         "export_source": "PhishLens",
         "case_id": case_id,
         "target_sha256": target_sha256,
         "timestamp": timestamp,
+        "date": data.get("date"),
+        "message_id": data.get("message_id"),
+        "raw_size_bytes": data.get("raw_size_bytes"),
+        "source_type": data.get("source_type", "pasted_rfc5322"),
         "total_observables": len(observables),
         "observables": observables,
     }

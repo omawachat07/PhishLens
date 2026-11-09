@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="PhishLens icon">
+  <defs>
+    <linearGradient id="pl-shield" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1E8580;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#125653;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="pl-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#34D399;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#176B67;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <!-- Shield perimeter -->
+  <path d="M32 6 L54 15 L54 33 C54 46 43 55 32 59 C21 55 10 46 10 33 L10 15 Z"
+        fill="url(#pl-shield)" stroke="#2DD4BF" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- Envelope background -->
+  <rect x="18" y="24" width="28" height="19" rx="2" fill="#172B3A" stroke="#4B6B82" stroke-width="1.2"/>
+  <!-- Envelope flap fold lines -->
+  <polyline points="18,24 32,34 46,24" fill="none" stroke="#2DD4BF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Inspection lens -->
+  <circle cx="41" cy="40" r="6.5" fill="#172B3A" stroke="#34D399" stroke-width="2.2"/>
+  <line x1="45.5" y1="44.5" x2="50" y2="49" stroke="#34D399" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Lens crosshair center -->
+  <circle cx="41" cy="40" r="1.5" fill="#2DD4BF"/>
+</svg>

@@ -64,10 +64,10 @@ def test_ui_navigation():
     assert not at.exception
     assert any("Email Investigation Workbench" in t.value for t in at.title)
 
-    # Navigate to Platform Diagnostics
-    at.sidebar.radio[0].set_value("Platform Diagnostics").run()
+    # Navigate to Privacy & Safety
+    at.sidebar.radio[0].set_value("Privacy & Safety").run()
     assert not at.exception
-    assert any("Platform Settings & Diagnostics" in t.value for t in at.title)
+    assert any("Privacy & Defensive Safety Guarantees" in t.value for t in at.title)
 
 
 def test_ui_empty_submission_validation():

@@ -1,0 +1,43 @@
+Return-Path: <bounce@mailer.external-mail.invalid>
+Received: from relay-17.external-mail.invalid (relay-17.external-mail.invalid [198.51.100.42]) by mx.example.test with ESMTPS id test-7Q91 for <analyst@example.test>; Sat, 7 Nov 2026 09:12:14 +0000
+Received: from submitter.external-mail.invalid (unknown [203.0.113.24]) by relay-17.external-mail.invalid with ESMTP; Sat, 7 Nov 2026 09:12:10 +0000
+Authentication-Results: mx.example.test; spf=fail smtp.mailfrom=mailer.external-mail.invalid; dkim=none; dmarc=fail header.from=micros0ft365.invalid
+From: "Microsoft 365 Security" <no-reply@micros0ft365.invalid>
+Reply-To: <mailbox-recovery@external-mail.invalid>
+To: <analyst@example.test>
+Subject: [Action Required] Your mailbox will be suspended in 24 hours
+Date: Sat, 7 Nov 2026 09:12:00 +0000
+Message-ID: <20261107091200.8142.alert@micros0ft365.invalid>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="----=_NextPart_Mixed_001"
+
+------=_NextPart_Mixed_001
+Content-Type: multipart/alternative; boundary="----=_NextPart_Alt_002"
+
+------=_NextPart_Alt_002
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Your Microsoft 365 mailbox has exceeded storage and will be suspended within 24 hours.
+Please review your mailbox immediately:
+https://micros0ft365-account-check.invalid/verify?case=8142
+
+------=_NextPart_Alt_002
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+<html>
+<body>
+<p>Your Microsoft 365 mailbox has exceeded storage and will be suspended within 24 hours.</p>
+<p><a href="https://micros0ft365-account-check.invalid/verify?case=8142">Review your mailbox</a></p>
+</body>
+</html>
+------=_NextPart_Alt_002--
+
+------=_NextPart_Mixed_001
+Content-Type: text/plain; name="mailbox-audit.txt"
+Content-Disposition: attachment; filename="mailbox-audit.txt"
+Content-Transfer-Encoding: 7bit
+
+Mailbox Audit Log: Verification required for analyst@example.test.
+------=_NextPart_Mixed_001--

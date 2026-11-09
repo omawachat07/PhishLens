@@ -14,7 +14,7 @@ import re
 from html.parser import HTMLParser
 from typing import List, Optional, Set, Tuple
 
-from phishlens.core.models import ParsedEmail
+from phishlens.core.models import HeaderCollection, ParsedEmail
 from phishlens.core.url_models import ExtractedURL, URLIntelligenceConfig
 
 # Regex for detecting standard and defanged URL schemes
@@ -106,6 +106,119 @@ def normalize_defanged_url(url: str) -> Tuple[str, bool]:
             norm = "http://" + norm
 
     return norm, is_defanged
+
+
+def classify_url_context(
+    url: str,
+    source_location: str,
+    anchor_text: Optional[str] = None,
+) -> str:
+    """
+    Classify URL context into account_action, unsubscribe, tracking, navigation, or general.
+
+    Distinguishes operational link types contextually without making live network requests.
+    """
+    loc_lower = source_location.lower()
+    url_lower = url.lower()
+    anchor_lower = (anchor_text or "").lower().strip()
+
+    # 1. Unsubscribe links (headers, anchor text, or explicit path)
+    if (
+        "unsubscribe" in loc_lower
+        or any(
+            k in anchor_lower
+            for k in (
+                "unsubscribe",
+                "opt out",
+                "opt-out",
+                "manage preferences",
+                "email preferences",
+                "abmelden",
+                "désabonner",
+            )
+        )
+        or any(
+            k in url_lower
+            for k in (
+                "/unsubscribe",
+                "/opt-out",
+                "/optout",
+                "action=unsubscribe",
+                "mode=unsubscribe",
+            )
+        )
+    ):
+        return "unsubscribe"
+
+    # 2. Tracking URLs (images, tracking beacons, ESP redirection paths)
+    if loc_lower in ("html_img_src", "html_embed_src") or any(
+        k in url_lower
+        for k in (
+            "/track/",
+            "/click/",
+            "/open/",
+            "/wf/open",
+            "/ea/",
+            "/beacon",
+            "/c/",
+            "/t/",
+            "/cl/",
+            "/trk/",
+            "pixel.gif",
+            "tracker",
+        )
+    ):
+        return "tracking"
+
+    # 3. Account-action CTAs (sensitive credential/financial/account operations)
+    action_keywords = (
+        "token",
+        "digital token",
+        "update",
+        "verify",
+        "verification",
+        "security",
+        "suspend",
+        "suspended",
+        "login",
+        "log in",
+        "sign in",
+        "confirm",
+        "account",
+        "reactivate",
+        "unlock",
+        "restore",
+        "review",
+        "password",
+        "alert",
+        "validate",
+        "validation",
+        "immediate action",
+        "authorize",
+        "authenticate",
+    )
+    if anchor_lower and any(
+        re.search(rf"\b{re.escape(k)}\b", anchor_lower) for k in action_keywords
+    ):
+        return "account_action"
+
+    # 4. Navigation links (standard non-sensitive informational pages)
+    if any(
+        k in anchor_lower
+        for k in (
+            "home",
+            "about us",
+            "contact us",
+            "terms of service",
+            "privacy policy",
+            "help center",
+            "faq",
+            "terms & conditions",
+        )
+    ):
+        return "navigation"
+
+    return "general"
 
 
 # Regex for attribute URLs in malformed HTML (unclosed tags, missing brackets)
@@ -239,6 +352,7 @@ class SafeHTMLURLExtractor(HTMLParser):
             re.sub(r"[\r\n\t]+", "", raw_val).strip() if location.startswith("html_") else raw_val
         )
         norm_url, is_defanged = normalize_defanged_url(clean_target)
+        context_type = classify_url_context(clean_target, location, anchor_text)
         self.extracted_urls.append(
             ExtractedURL(
                 raw_url=raw_val,
@@ -247,6 +361,7 @@ class SafeHTMLURLExtractor(HTMLParser):
                 anchor_text=anchor_text,
                 is_defanged=is_defanged,
                 normalized_url=norm_url,
+                context_type=context_type,
             )
         )
 
@@ -292,6 +407,7 @@ class URLExtractor:
             span = (match.start(), match.start() + len(cleaned))
             seen_spans.add(span)
             norm_url, is_defanged = normalize_defanged_url(cleaned)
+            context_type = classify_url_context(cleaned, source_location, None)
             results.append(
                 ExtractedURL(
                     raw_url=cleaned,
@@ -301,6 +417,7 @@ class URLExtractor:
                     is_defanged=is_defanged,
                     normalized_url=norm_url,
                     byte_offset=match.start(),
+                    context_type=context_type,
                 )
             )
 
@@ -321,6 +438,7 @@ class URLExtractor:
             span = (match.start(), match.start() + len(cleaned))
             seen_spans.add(span)
             norm_url, is_defanged = normalize_defanged_url(cleaned)
+            context_type = classify_url_context(cleaned, source_location, None)
             results.append(
                 ExtractedURL(
                     raw_url=cleaned,
@@ -330,6 +448,7 @@ class URLExtractor:
                     is_defanged=is_defanged,
                     normalized_url=norm_url,
                     byte_offset=match.start(),
+                    context_type=context_type,
                 )
             )
 
@@ -349,6 +468,7 @@ class URLExtractor:
             span = (match.start(), match.start() + len(cleaned))
             seen_spans.add(span)
             norm_url, is_defanged = normalize_defanged_url(cleaned)
+            context_type = classify_url_context(cleaned, source_location, None)
             results.append(
                 ExtractedURL(
                     raw_url=cleaned,
@@ -358,6 +478,7 @@ class URLExtractor:
                     is_defanged=is_defanged,
                     normalized_url=norm_url,
                     byte_offset=match.start(),
+                    context_type=context_type,
                 )
             )
 
@@ -405,6 +526,7 @@ class URLExtractor:
                     if len(val) > self.config.max_url_length:
                         val = val[: self.config.max_url_length]
                     norm_url, is_defanged = normalize_defanged_url(val)
+                    context_type = classify_url_context(val, "html_malformed_attribute", None)
                     urls.append(
                         ExtractedURL(
                             raw_url=val,
@@ -412,18 +534,113 @@ class URLExtractor:
                             mime_part_id=mime_part_id,
                             is_defanged=is_defanged,
                             normalized_url=norm_url,
+                            context_type=context_type,
                         )
                     )
 
         return urls
 
+    HEADER_URL_FIELDS = (
+        "list-unsubscribe",
+        "list-unsubscribe-post",
+        "list-help",
+        "list-subscribe",
+        "list-owner",
+        "list-archive",
+        "list-post",
+        "archived-at",
+        "x-report-abuse",
+        "x-help-url",
+        "x-abuse-reports-to",
+        "x-complaints-to",
+    )
+
+    def extract_from_headers(self, headers: HeaderCollection) -> List[ExtractedURL]:
+        """
+        Extract URLs from email headers (e.g. List-Unsubscribe, Archived-At, List-Help, etc.)
+        and any generic header field containing explicit URLs.
+        """
+        header_urls: List[ExtractedURL] = []
+        seen_raw_per_field: Set[Tuple[str, str]] = set()
+
+        for field in headers.fields:
+            if len(header_urls) >= self.config.max_urls_per_message:
+                break
+
+            fname_lower = field.name.lower().strip()
+            raw_val = field.raw_value or field.display_value or ""
+            if not raw_val.strip():
+                continue
+
+            # Prioritize standard URL headers, but also inspect others if containing schemes
+            is_candidate_header = (
+                fname_lower in self.HEADER_URL_FIELDS
+                or "http://" in raw_val.lower()
+                or "https://" in raw_val.lower()
+                or "hxxp" in raw_val.lower()
+                or "ftp://" in raw_val.lower()
+            )
+            if not is_candidate_header:
+                continue
+
+            # 1. Extract angle-bracketed URL values: <http://...>
+            angle_bracket_matches = re.findall(r"<([^>]+)>", raw_val)
+            for candidate in angle_bracket_matches:
+                clean_cand = candidate.strip()
+                # Ignore mailto: addresses in headers like List-Unsubscribe: <mailto:...>
+                if clean_cand.lower().startswith("mailto:"):
+                    continue
+                if clean_cand.lower().startswith(
+                    ("http://", "https://", "hxxp://", "hxxps://", "ftp://", "ftps://")
+                ) or (clean_cand.startswith("//") or ("." in clean_cand and "/" in clean_cand)):
+                    norm_url, is_defanged = normalize_defanged_url(clean_cand)
+                    pair_key = (fname_lower, clean_cand)
+                    if pair_key not in seen_raw_per_field:
+                        seen_raw_per_field.add(pair_key)
+                        context_type = classify_url_context(clean_cand, f"header:{fname_lower}")
+                        header_urls.append(
+                            ExtractedURL(
+                                raw_url=clean_cand,
+                                source_location=f"header:{fname_lower}",
+                                mime_part_id=None,
+                                anchor_text=None,
+                                is_defanged=is_defanged,
+                                normalized_url=norm_url,
+                                context_type=context_type,
+                            )
+                        )
+
+            # 2. Extract bare URLs within the header line not enclosed in brackets
+            unbracketed = re.sub(r"<[^>]+>", " ", raw_val)
+            text_matches = self.extract_from_text(
+                unbracketed, source_location=f"header:{fname_lower}"
+            )
+            for u in text_matches:
+                if len(header_urls) >= self.config.max_urls_per_message:
+                    break
+                pair_key = (fname_lower, u.raw_url)
+                if pair_key not in seen_raw_per_field:
+                    seen_raw_per_field.add(pair_key)
+                    u.context_type = classify_url_context(u.raw_url, f"header:{fname_lower}")
+                    header_urls.append(u)
+
+        return header_urls
+
     def extract_from_email(self, parsed_email: ParsedEmail) -> List[ExtractedURL]:
         """
-        Extract all URLs from text/plain and text/html MIME parts of a ParsedEmail,
+        Extract all URLs from headers, text/plain and text/html MIME parts of a ParsedEmail,
         with defensive fallback to raw email payload if parts were unpopulated.
         """
         all_urls: List[ExtractedURL] = []
 
+        # 1. Extract from headers
+        header_url_count = 0
+        if parsed_email.headers:
+            header_extracted = self.extract_from_headers(parsed_email.headers)
+            header_url_count = len(header_extracted)
+            all_urls.extend(header_extracted)
+
+        # 2. Extract from MIME parts
         for part in parsed_email.parts:
             if len(all_urls) >= self.config.max_urls_per_message:
                 break
@@ -440,19 +657,23 @@ class URLExtractor:
                 extracted = self.extract_from_html(html_str, mime_part_id=part.part_id)
                 all_urls.extend(extracted)
 
-        # Defensive fallback: if no URLs found in MIME parts, scan raw email body directly
-        if not all_urls and parsed_email.raw_bytes:
+        # Defensive fallback: if no body URLs found in MIME parts, scan raw email body directly
+        body_urls_found = len(all_urls) - header_url_count
+        if body_urls_found == 0 and parsed_email.raw_bytes:
             raw_text = self._decode_payload(parsed_email.raw_bytes, "utf-8")
-            # Only scan the body portion (after double CRLF or LF)
             body_text = raw_text
             for sep in ("\r\n\r\n", "\n\n"):
                 if sep in raw_text:
                     body_text = raw_text.split(sep, 1)[1]
                     break
             if body_text.strip():
-                fallback_extracted = self.extract_from_text(
-                    body_text, source_location="fallback_raw_body"
-                )
+                sample = body_text[:2048].lower()
+                if any(tag in sample for tag in ("<html", "<body", "<p", "<div", "<table", "<a ")):
+                    fallback_extracted = self.extract_from_html(body_text)
+                else:
+                    fallback_extracted = self.extract_from_text(
+                        body_text, source_location="fallback_raw_body"
+                    )
                 all_urls.extend(fallback_extracted)
 
         return all_urls[: self.config.max_urls_per_message]

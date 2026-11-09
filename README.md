@@ -1,4 +1,4 @@
-# PhishLens
+# PhishLens — Email & Threat Intelligence Workbench
 
 ```
  ▄███████▄    ▄█    █▄     ▄█     ▄████████    ▄█    █▄       ▄████████  ▄██████▄  
@@ -11,17 +11,25 @@
 ▄████▀       ▄███    ███▄  █▀    ▄████████▀   ▄███    ███▄    ██████████   ▀██████▀  
 ```
 
-> **Analyze suspicious emails. Engineer better detections. Validate decisions. Guide response.**  
-> *Career Target: Blue Team / Security Operations Engineer*  
-> *Product Category: Email Threat Detection Engineering & Response Workbench*
+> **Investigate suspicious emails. Analyse threats. Understand the evidence.**<br>
+> *Defensive Email Security, Forensic Triage & Threat Intelligence Workbench*
+
+> [!WARNING]
+> **Shared Multi-User Public Deployment: NOT READY**
+> PhishLens is engineered for single-analyst local workstation triage and air-gapped forensic analysis. Shared multi-tenant public web deployment (where untrusted visitors concurrently share a single server instance) is **NOT READY**. The default SQLite database does not provide multi-tenant isolation, row-level access control, or per-user session encryption. Do not host this application as an open multi-user public service.
 
 ---
 
 ## 1. Executive Summary
 
-**PhishLens** is a defensive cybersecurity email threat detection engineering and SOC investigation workbench. Engineered for Security Operations Center (SOC) Tier-1/Tier-2 analysts and detection engineers, PhishLens inspects, authenticates, and dissects suspicious inbound messages in a safe, offline-first containment sandbox with zero active payload or URL execution.
+**PhishLens** is an open-source defensive cybersecurity workbench for investigating suspicious emails, analyzing URLs and domains, and inspecting file hashes in a safe, offline-first containment sandbox with zero active payload or URL execution.
 
 Unlike opaque black-box machine learning filters, every verdict and risk score computed by PhishLens is backed by an auditable 6-element decision dossier—correlating RFC 5322 header anomalies, independent 4-protocol cryptographic authentication (SPF, DKIM, DMARC, ARC), hop transit latency, lookalike domain intelligence, bounded attachment triage, and versioned detection rules.
+
+### Three Primary Investigation Entry Points
+1. **Analyze an Email**: Safe RFC 5322 MIME parsing, transit hop reconstruction, cryptographic authentication (SPF/DKIM/DMARC/ARC), URL extraction, static attachment byte sniffing, and explainable risk scoring.
+2. **Analyze a URL or Domain**: Static link decomposition, Damerau-Levenshtein brand lookalike scoring, IDN Punycode homoglyph detection, and open-redirect analysis without HTTP requests.
+3. **Check a File Hash**: In-memory cryptographic hashing (MD5, SHA-1, SHA-256), static file-type sniffing (PE/ELF/ZIP/OLE/macros), RTLO detection, and optional opt-in threat intelligence enrichment.
 
 ---
 
@@ -238,24 +246,26 @@ Covering 10 specialized attack vectors (credential phishing, lookalike combosqua
 - **False Positive Rate**: **0.0%**
 
 ### 8.2 Independent Real-World Holdout Evaluation (N=50)
-Evaluated against 50 authentic, independently sourced emails from the recognized **Apache SpamAssassin Public Corpus** (25 authentic phishing/scam samples and 25 authentic benign correspondence samples) in strict offline mode without threshold tuning.
+Evaluated against 50 authentic, independently sourced emails from the recognized **Apache SpamAssassin Public Benchmark** (25 authentic phishing/scam samples and 25 authentic benign correspondence samples) in strict offline mode without threshold tuning.
 
-| Metric | Decided Samples ($N=35$) | Total Samples ($N=50$) |
-|---|---|---|
-| **Precision** | **100.0%** ($3 / 3$) | **100.0%** ($3 / 3$) |
-| **Specificity** | **100.0%** ($15 / 15$) | **100.0%** ($15 / 15$) |
-| **False Positive Rate** | **0.0%** ($0 / 15$) | **0.0%** ($0 / 15$) |
-| **True Positives (TP)** | 3 | 3 |
-| **True Negatives (TN)** | 15 | 15 |
-| **False Positives (FP)** | **0** | **0** |
-| **False Negatives (FN)** | 17 | 17 |
-| **Inconclusive (Phishing)** | — | 5 |
-| **Inconclusive (Benign)** | — | 10 |
-| **Decision Coverage** | 70.0% | 70.0% |
+| Metric | Decided Samples ($N=3$) | Full Corpus ($N=50$) | Note |
+|---|---|---|---|
+| **Decision Coverage** | 100.0% ($3 / 3$) | **6.0%** ($3 / 50$) | 47 / 50 samples conservatively held as INCONCLUSIVE |
+| **Precision** | **100.0%** ($3 / 3$) | Conditional | Zero false positives across all 50 samples |
+| **Recall (Decided)** | **100.0%** ($3 / 3$) | — | 100% on samples with decisive signals |
+| **Recall (All Phishing)** | — | **12.0%** ($3 / 25$) | 22 phishing samples lacked modern offline indicators |
+| **False Positive Rate** | **0.0%** ($0 / 25$) | **0.0%** ($0 / 25$) | Zero legitimate messages flagged as malicious |
+| **True Positives (TP)** | 3 | 3 | Confirmed phishing with lookalike/anchor findings |
+| **True Negatives (TN)** | 0 | 0 | Benign samples held as INCONCLUSIVE offline |
+| **False Positives (FP)** | **0** | **0** | No benign emails misclassified as phishing |
+| **False Negatives (FN)** | **0** | **0** | No phishing emails misclassified as benign |
+| **Inconclusive (Phishing)** | — | 22 | Offline mode holds unverified phishing as inconclusive |
+| **Inconclusive (Benign)** | — | 25 | Historical plain-text emails lack DKIM/DMARC |
 
-#### Analytical Observations:
-1. **Zero False Positives**: Across both synthetic and real-world holdout datasets, PhishLens produced zero false positives against legitimate business and newsletter traffic.
-2. **False Negative Provenance**: The 17 false negatives are historical 2002/2003 plain-text promotional messages. These historical samples predate the creation of SPF (RFC 4408, 2006), DKIM (RFC 4871, 2007), and DMARC (RFC 7489, 2015), and contained no attachments or modern brand targets. Because PhishLens is a deterministic defensive engine rather than a Bayesian keyword filter, messages lacking modern cryptographic structures or brand vectors legitimately score low.
+#### Analytical Root-Cause Observations:
+1. **6.0% Decision Coverage Explained**: In strict offline containment mode with zero live DNS queries and zero external threat intelligence queries, PhishLens operates conservatively. An email with zero findings and absent/unverified cryptographic authentication is classified as `INCONCLUSIVE` (rather than guessing or fabricating legitimacy). Because the SpamAssassin benchmark consists of historical samples predating SPF/DKIM/DMARC, 25/25 benign samples and 22/25 phishing samples legitimately score as `INCONCLUSIVE`.
+2. **Conditional Precision (100%)**: When PhishLens reaches a definitive malicious verdict (`LIKELY_PHISHING`), it is 100% precise ($3 / 3$). No benign emails were ever misclassified as phishing ($FP = 0$).
+3. **Authentication Defense Principle**: Passing SPF/DKIM/DMARC alone does NOT certify an email as benign. If threat indicators (lookalike URLs, disguised executables, macro documents) are detected, PhishLens overrides authentication and triggers elevated risk scoring.
 
 ---
 

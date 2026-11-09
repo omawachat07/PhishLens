@@ -13,7 +13,7 @@ def render_history(db: InvestigationDatabase) -> None:
     """Render historical case records with filter and search capabilities."""
     render_top_bar("Case History")
 
-    st.title("🗄️ Case Repository & Audit History")
+    st.title("Case Repository & Audit History")
     st.caption("Search, filter, inspect, and export historical forensic investigation cases.")
 
     col1, col2 = st.columns([3, 1])
@@ -75,7 +75,7 @@ def render_history(db: InvestigationDatabase) -> None:
     col_act1, col_act2 = st.columns(2)
     with col_act1:
         inspect_id = st.selectbox("Select Case to Open:", options=[c["case_id"] for c in filtered])
-        if st.button("🔍 Open Case in Deep-Dive", type="primary", use_container_width=True):
+        if st.button("Open Case in Deep-Dive", type="primary", use_container_width=True):
             st.session_state["active_case_id"] = inspect_id
             st.session_state["nav"] = "Investigation Deep-Dive"
             st.rerun()
@@ -84,7 +84,7 @@ def render_history(db: InvestigationDatabase) -> None:
         del_id = st.selectbox(
             "Select Case to Delete:", options=[c["case_id"] for c in filtered], key="del_select"
         )
-        if st.button("🗑️ Delete Case Record", type="secondary", use_container_width=True):
+        if st.button("Delete Case Record", type="secondary", use_container_width=True):
             if db.delete_investigation(del_id):
                 st.success(f"Case '{del_id}' permanently deleted from repository.")
                 st.rerun()

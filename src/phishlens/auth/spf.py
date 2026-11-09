@@ -10,7 +10,7 @@ import re
 from typing import List, Optional, Set, Tuple, Union
 
 from phishlens.auth.dns_resolver import BaseDNSResolver
-from phishlens.core.models import AuthenticationEvidence, SPFResult
+from phishlens.core.models import AuthenticationEvidence, SPFResult, is_reserved_test_domain
 
 UnionIP = Union[ipaddress.IPv4Address, ipaddress.IPv6Address]
 
@@ -29,8 +29,9 @@ class SPFEvaluator:
     MAX_LOOKUPS = 10
     MAX_VOID_LOOKUPS = 2
 
-    def __init__(self, resolver: BaseDNSResolver):
+    def __init__(self, resolver: BaseDNSResolver, offline_mode: bool = False):
         self.resolver = resolver
+        self.offline_mode = offline_mode
         self.lookup_count = 0
         self.void_lookup_count = 0
 
@@ -39,6 +40,7 @@ class SPFEvaluator:
         client_ip: Optional[str],
         sender: Optional[str],
         helo_domain: Optional[str] = None,
+        offline_mode: Optional[bool] = None,
     ) -> SPFResult:
         """
         Evaluate SPF for the given client IP and envelope sender.
@@ -47,10 +49,12 @@ class SPFEvaluator:
             client_ip: Explicit connecting SMTP client IP address.
             sender: Envelope sender address (RFC 5321 MAIL FROM).
             helo_domain: Fallback domain from SMTP HELO/EHLO.
+            offline_mode: Optional override for strict offline mode.
         """
         evidence: List[AuthenticationEvidence] = []
         self.lookup_count = 0
         self.void_lookup_count = 0
+        is_offline = self.offline_mode if offline_mode is None else offline_mode
 
         # Enforce security requirement: explicit client IP and sender required
         if not client_ip or not client_ip.strip():
@@ -61,7 +65,7 @@ class SPFEvaluator:
                     "PhishLens strictly refuses to guess connecting IPs from untrusted "
                     "Received headers."
                 ),
-                verification_type="independently_verified",
+                verification_type="unavailable",
             )
 
         clean_ip = client_ip.strip("[]").strip()
@@ -92,12 +96,46 @@ class SPFEvaluator:
                 error_or_limitation=(
                     "No valid envelope sender domain or HELO domain was available for SPF lookup."
                 ),
-                verification_type="independently_verified",
+                verification_type="unavailable",
             )
 
         evidence.append(AuthenticationEvidence("client_ip", clean_ip))
         evidence.append(AuthenticationEvidence("envelope_sender", sender or helo_domain or ""))
         evidence.append(AuthenticationEvidence("domain", target_domain))
+
+        has_mock_record = (
+            hasattr(self.resolver, "records_map")
+            and (target_domain.lower().rstrip("."), "TXT") in self.resolver.records_map
+        )
+        if is_reserved_test_domain(target_domain) and not has_mock_record:
+            return SPFResult(
+                status="unavailable",
+                evidence=evidence,
+                relevant_domain=target_domain,
+                client_ip=clean_ip,
+                sender=sender or helo_domain,
+                record=None,
+                error_or_limitation=(
+                    f"Domain '{target_domain}' is an RFC 2606/6761 reserved test domain; "
+                    "independent SPF evaluation is not applicable."
+                ),
+                verification_type="reserved_test_domain",
+            )
+
+        if is_offline and not has_mock_record:
+            return SPFResult(
+                status="unavailable",
+                evidence=evidence,
+                relevant_domain=target_domain,
+                client_ip=clean_ip,
+                sender=sender or helo_domain,
+                record=None,
+                error_or_limitation=(
+                    f"Domain '{target_domain}' was not evaluated; strict offline mode "
+                    "prohibits outbound DNS resolution."
+                ),
+                verification_type="offline_skipped",
+            )
 
         visited_domains: Set[str] = set()
         status, reason, evaluated_mech, spf_record = self._check_host(

@@ -83,6 +83,8 @@ class UnifiedFinding:
     correlation_key: Optional[str] = None
     raw_score_impact: float = 0.0
     corroboration_note: Optional[str] = None
+    occurrence_count: int = 1
+    source_locations: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -113,6 +115,7 @@ class AssessmentSummary:
     medium_findings_count: int = 0
     low_findings_count: int = 0
     info_findings_count: int = 0
+    findings_count: int = 0
     evidence_sufficiency: EvidenceSufficiency = EvidenceSufficiency.MODERATE
     subsystem_status: Dict[str, str] = field(default_factory=dict)
     triggered_rules: List[str] = field(default_factory=list)
