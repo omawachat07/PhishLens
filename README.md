@@ -213,4 +213,4 @@ The project includes automated tests for parsing, authentication checks, URL ana
 
 ## 11. License
 
-Apache License 2.0. See [LICENSE](LICENSE) for details.
+This project is proprietary and all rights are reserved by Om Awachat. Copying, redistribution, modification, reuse, commercial use, and creating or publishing derivative projects require prior express written permission. See [LICENSE](LICENSE).
