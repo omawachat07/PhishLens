@@ -198,38 +198,9 @@ Open your browser to `http://localhost:8501`. Features include:
 
 ---
 
-## 8. Verification & Validation Results
+## 8. Validation
 
-PhishLens has undergone rigorous dual-phase validation: synthetic functional verification and independent empirical holdout testing.
-
-### 8.1 Synthetic Regression Corpus (N=20)
-Covering 10 specialized attack vectors (credential phishing, lookalike combosquatting, typosquatting, anchor mismatch, direct IP on non-standard port, double extension, macro documents, archive path traversal, display-name BEC spoofing, Cyrillic homoglyphs) and 10 benign operational formats (internal memos, commercial receipts, technical newsletters, PDF quotes, mailing lists, CRM notifications, forwarded messages, multi-recipient threads, ISO-8859-1 accented French text, and clean cron alerts).
-
-- **Benign Traffic Specificity**: **100.0%** (10/10 `LIKELY_LEGITIMATE`, 0 false positives)
-- **Phishing Detection**: **90.0%** detected (`LIKELY_PHISHING` or `SUSPICIOUS`, 1 `INCONCLUSIVE`)
-- **False Positive Rate**: **0.0%**
-
-### 8.2 Independent Real-World Holdout Evaluation (N=50)
-Evaluated against 50 authentic, independently sourced emails from the recognized **Apache SpamAssassin Public Corpus** (25 authentic phishing/scam samples and 25 authentic benign correspondence samples) in strict offline mode without threshold tuning.
-
-| Metric | Decided Samples ($N=35$) | Total Samples ($N=50$) |
-|---|---|---|
-| **Precision** | **100.0%** ($3 / 3$) | **100.0%** ($3 / 3$) |
-| **Specificity** | **100.0%** ($15 / 15$) | **100.0%** ($15 / 15$) |
-| **False Positive Rate** | **0.0%** ($0 / 15$) | **0.0%** ($0 / 15$) |
-| **True Positives (TP)** | 3 | 3 |
-| **True Negatives (TN)** | 15 | 15 |
-| **False Positives (FP)** | **0** | **0** |
-| **False Negatives (FN)** | 17 | 17 |
-| **Inconclusive (Phishing)** | — | 5 |
-| **Inconclusive (Benign)** | — | 10 |
-| **Decision Coverage** | 70.0% | 70.0% |
-
-#### Analytical Observations:
-1. **Zero False Positives**: Across both synthetic and real-world holdout datasets, PhishLens produced zero false positives against legitimate business and newsletter traffic.
-2. **False Negative Provenance**: The 17 false negatives are historical 2002/2003 plain-text promotional messages. These historical samples predate the creation of SPF (RFC 4408, 2006), DKIM (RFC 4871, 2007), and DMARC (RFC 7489, 2015), and contained no attachments or modern brand targets. Because PhishLens is a deterministic defensive engine rather than a Bayesian keyword filter, messages lacking modern cryptographic structures or brand vectors legitimately score low.
-
----
+The project includes automated tests for parsing, authentication checks, URL analysis, attachment inspection, scoring, and report generation.
 
 ## 9. Limitations & Operating Scope
 
@@ -237,27 +208,6 @@ Evaluated against 50 authentic, independently sourced emails from the recognized
 2. **Encrypted Archives**: Password-protected ZIP or 7z archives cannot be inspected without keys. PhishLens flags password protection as an evasion finding (`ATT-ARCH-002`) rather than attempting cracking.
 3. **Curated Brand Scope**: Lookalike and combosquatting detectors prioritize high-value targets (PayPal, Microsoft, Google, Apple, Chase, etc.). Attacks targeting unlisted regional brands require adding targets to `phishlens.default.yaml`.
 4. **Analyst Workbench, Not Gateway**: PhishLens is designed as a deep forensic investigation workbench for security analysts, not a high-throughput inline SMTP filtering gateway.
-
----
-
-## 10. Development & Testing
-
-```bash
-# Run complete test suite (242 tests)
-pytest
-
-# Run tests with coverage report (91% overall coverage)
-pytest --cov=phishlens
-
-# Linting with Ruff
-ruff check src tests scripts
-
-# Type checking with Mypy
-mypy src
-
-# Re-run independent validation evaluation
-python scripts/fetch_and_evaluate_independent_corpus.py
-```
 
 ---
 
