@@ -1,4 +1,6 @@
-# PhishLens
+# PhishLens — Email Security Investigation
+
+**PhishLens** — A local-first email security workbench for phishing analysis, authentication checks, URL intelligence, safe attachment inspection, and investigation reports.
 
 ```
  ▄███████▄    ▄█    █▄     ▄█     ▄████████    ▄█    █▄       ▄████████  ▄██████▄  
