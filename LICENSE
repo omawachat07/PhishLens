@@ -1,36 +1,53 @@
 PROPRIETARY SOFTWARE LICENSE
 Copyright (c) 2026 Om Awachat. All rights reserved.
 
-This repository and all software, source code, documentation, designs, assets,
-and other materials contained in it (collectively, the "Software") are
-proprietary works owned by Om Awachat, except for third-party materials
+This repository and all original software, source code, documentation, designs,
+graphics, and other materials contained in it (collectively, the "Software")
+are proprietary works owned by Om Awachat, except for third-party materials
 identified separately in the repository.
 
-NO LICENSE GRANTED
+1. NO LICENSE GRANTED
 
-No permission, license, or other right is granted to any person to use, copy,
-reproduce, modify, adapt, translate, publish, distribute, sublicense, sell,
-lease, host, publicly display, publicly perform, or create derivative works
-from the Software, in whole or in part, without prior express written
-permission from the copyright owner.
+No license or other permission is granted to use the Software. Access to or
+visibility of this repository does not transfer ownership or grant permission
+to copy, reuse, or exploit the Software.
 
-You may not use the Software for personal, educational, research, or
-commercial purposes unless you have obtained prior written authorization.
-Access to or visibility of this repository does not grant any license or
-ownership interest.
+2. RESTRICTIONS
 
-THIRD-PARTY MATERIALS
+Without prior express written permission from the copyright owner, you may not,
+in whole or in part:
 
-This notice does not replace or override licenses that apply to separately
-identified third-party components, dependencies, or materials. Those
-components remain subject to their respective license terms.
+- copy, reproduce, download for reuse, or otherwise make copies of the Software;
+- publish, distribute, share, sublicense, sell, lease, or make the Software
+  available to another person or organization;
+- modify, adapt, translate, merge, incorporate, or reuse the Software or any
+  portion of it in another product, service, repository, or project;
+- use the Software for commercial purposes, including in a paid product,
+  service, hosted offering, or other commercial activity; or
+- create, publish, distribute, or commercially exploit derivative works based
+  on the Software.
 
-DISCLAIMER
+These restrictions apply to source code, object code, documentation, and
+original project assets.
+
+3. THIRD-PARTY MATERIALS
+
+This license applies only to materials owned by the copyright owner. Third-party
+libraries, tools, datasets, fonts, trademarks, and other separately identified
+materials remain subject to their respective owners' terms and licenses. No
+third-party rights are claimed or relicensed by this notice.
+
+4. RESERVATION OF RIGHTS
+
+All rights not expressly granted in a separate written agreement are reserved
+by the copyright owner. Any permission must be documented in writing by the
+copyright owner.
+
+5. DISCLAIMER
 
 To the maximum extent permitted by applicable law, the Software is provided
 "AS IS", without warranties or conditions of any kind, express or implied.
-The copyright owner is not liable for claims or damages arising from
-unauthorized access to or use of the Software.
+Nothing in this notice limits rights that cannot lawfully be excluded.
 
 For written permission or licensing inquiries, contact the repository owner
 through the contact information published on the owner's GitHub profile.
